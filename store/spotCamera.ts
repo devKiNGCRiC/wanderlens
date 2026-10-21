@@ -8,6 +8,7 @@
  * pre-fill the new spot. Same Zustand handoff pattern as store/locationPicker.ts.
  */
 import { create } from 'zustand';
+import type { PhotoSettings } from '@/lib/photoSettings';
 
 /**
  * One camera capture and its metadata. Location and weather fields are null
@@ -19,6 +20,8 @@ export type CapturedPhoto = {
   // Pixel size, so add-spot can resize without decoding the file first.
   width: number;
   height: number;
+  // Camera settings read from the shot's EXIF (lib/photoSettings.ts).
+  settings?: PhotoSettings;
   lat: number | null;
   lng: number | null;
   altitude: number | null;

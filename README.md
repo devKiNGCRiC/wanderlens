@@ -53,6 +53,12 @@ options), and what was deliberately deferred.
   country, PIN code and exact coordinates to check the pin. Lookups use
   OpenStreetMap first, which also handles disputed regions such as Arunachal
   Pradesh, where the Android geocoder fails.
+- **Camera settings per photo**: ISO, shutter speed, aperture, focal length,
+  camera, lens and white balance, prefilled from the photo's EXIF and
+  editable, shown under each photo on Spot Detail. Plus an optional
+  **Gear & tips** note per spot (tripod, filters, timing). Only these values
+  are kept: uploaded files are re-encoded without EXIF, so no hidden GPS
+  data goes with them.
 - **Edit a spot** you posted: text, place name, photos and cover, photo
   style, and a pin nudge of up to 2 km. Others see "· edited"; likes and
   comments are kept.

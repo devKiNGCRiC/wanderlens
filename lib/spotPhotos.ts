@@ -13,6 +13,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 import { File, Paths } from 'expo-file-system';
 import { supabase } from '@/lib/supabase';
+import { settingsFromRow, type PhotoSettings } from '@/lib/photoSettings';
 
 /** Hard cap, matched by the `position between 0 and 9` check in the migration. */
 export const MAX_SPOT_PHOTOS = 10;
@@ -22,12 +23,15 @@ export const MAX_SPOT_PHOTOS = 10;
 const MAX_EDGE = 1600;
 
 /** One carousel photo. width/height are null for the legacy fallback. */
-export type SpotPhoto = { photo_url: string; width: number | null; height: number | null };
+export type SpotPhoto = { photo_url: string; width: number | null; height: number | null; settings?: PhotoSettings };
 
 /** A photo already in the `spot-photos` bucket, ready to be recorded in `spot_photos`. */
 export type UploadedPhoto = { storage_path: string; photo_url: string; width: number; height: number };
 
-type SpotPhotoRow = { spot_id: string; storage_path: string; width: number; height: number };
+type SpotPhotoRow = { spot_id: string; storage_path: string; width: number; height: number } & Parameters<typeof settingsFromRow>[0];
+
+// Camera-settings columns, read alongside each photo.
+const SETTINGS_COLUMNS = 'iso, shutter_speed, aperture, focal_length_mm, camera, lens, white_balance';
 
 /** Public URL of a spot-photos object. Built locally, no network call. */
 function publicUrl(storagePath: string): string {
@@ -45,13 +49,13 @@ export async function fetchSpotPhotos(spotIds: string[]): Promise<Map<string, Sp
   if (spotIds.length === 0) return bySpot;
   const { data, error } = await supabase
     .from('spot_photos')
-    .select('spot_id, storage_path, width, height')
+    .select(`spot_id, storage_path, width, height, ${SETTINGS_COLUMNS}`)
     .in('spot_id', spotIds)
     .order('position');
   if (error || !data) return bySpot;
   for (const row of data as SpotPhotoRow[]) {
     const list = bySpot.get(row.spot_id) ?? [];
-    list.push({ photo_url: publicUrl(row.storage_path), width: row.width, height: row.height });
+    list.push({ photo_url: publicUrl(row.storage_path), width: row.width, height: row.height, settings: settingsFromRow(row) });
     bySpot.set(row.spot_id, list);
   }
   return bySpot;
@@ -156,17 +160,20 @@ export async function removeSpotFiles(paths: string[]): Promise<void> {
 }
 
 /** One stored photo of a spot, as the edit screen needs it (with its storage key). */
-export type SpotPhotoRecord = { storage_path: string; photo_url: string; width: number; height: number };
+export type SpotPhotoRecord = { storage_path: string; photo_url: string; width: number; height: number; settings: PhotoSettings };
 
 /** A spot's photos in order (cover first), with storage keys; empty for spots posted before multi-photo or on error. */
 export async function fetchSpotPhotoRecords(spotId: string): Promise<SpotPhotoRecord[]> {
   const { data, error } = await supabase
     .from('spot_photos')
-    .select('storage_path, width, height')
+    .select(`storage_path, width, height, ${SETTINGS_COLUMNS}`)
     .eq('spot_id', spotId)
     .order('position');
   if (error || !data) return [];
-  return (data as { storage_path: string; width: number; height: number }[]).map((r) => ({ ...r, photo_url: publicUrl(r.storage_path) }));
+  return (data as (SpotPhotoRow & { storage_path: string })[]).map((r) => ({
+    storage_path: r.storage_path, width: r.width, height: r.height,
+    photo_url: publicUrl(r.storage_path), settings: settingsFromRow(r),
+  }));
 }
 
 /**

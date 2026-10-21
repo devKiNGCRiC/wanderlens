@@ -13,6 +13,7 @@ considered" before proposing or building a feature — check here first.
 - **RLS baseline** — the pre-migration policies are now tracked, and recipients can no longer forge connections (`20260943000000_rls_baseline.sql`).
 - **Place names and addresses** — the poster names a spot's place; Add Spot and Spot Detail show locality, state, country, PIN and exact coordinates (`20260944000000_spot_place_details.sql`).
 - **Feed performance** — quiet background refresh, memoized post cards, nearby strips refreshed at most every 2 minutes.
+- **Camera settings** — per-photo ISO, shutter, aperture, focal length, camera, lens and white balance, prefilled from EXIF (`lib/photoSettings.ts`), plus a per-spot "Gear & tips" note (`20260949000000_photo_settings.sql`).
 - **Edit Post** — Add Spot doubles as the editor (`?editId=`); see the Deferred table below for what it covers.
 - **Unit tests** — `jest-expo` with 41 tests over the pure logic in `lib/` (`npm test`); no component tests yet.
 - **Signed-in-only reads** — profiles, spots, likes and comments are no longer readable without an account; signup uses `is_username_available` (`20260945000000_signed_in_only_reads.sql`).

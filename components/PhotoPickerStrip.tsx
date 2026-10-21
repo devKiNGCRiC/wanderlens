@@ -23,11 +23,14 @@ type Props = {
   onMakeCover: (index: number) => void;
   onRemove: (index: number) => void;
   onAdd: () => void;
+  // Camera-settings button on each thumbnail; `hasSettings[i]` marks it filled.
+  onEditSettings?: (index: number) => void;
+  hasSettings?: boolean[];
   // True while the post is uploading: the photos must not change mid-save.
   disabled?: boolean;
 };
 
-export function PhotoPickerStrip({ uris, onMakeCover, onRemove, onAdd, disabled = false }: Props) {
+export function PhotoPickerStrip({ uris, onMakeCover, onRemove, onAdd, onEditSettings, hasSettings, disabled = false }: Props) {
   const full = uris.length >= MAX_SPOT_PHOTOS;
   return (
     <View>
@@ -49,6 +52,19 @@ export function PhotoPickerStrip({ uris, onMakeCover, onRemove, onAdd, disabled 
                 </View>
               )}
             </Pressable>
+            {/* Camera settings for this photo: gold when filled (often from EXIF). */}
+            {onEditSettings && (
+              <Pressable
+                onPress={() => onEditSettings(i)}
+                disabled={disabled}
+                style={[styles.settingsBtn, hasSettings?.[i] && styles.settingsBtnFilled]}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Camera settings for photo ${i + 1}${hasSettings?.[i] ? ', filled in' : ''}`}
+              >
+                <Ionicons name="aperture-outline" size={15} color={hasSettings?.[i] ? theme.color.dusk : theme.color.cream} />
+              </Pressable>
+            )}
             {/* Inside the thumbnail, so the ScrollView never clips its touch area. */}
             <Pressable onPress={() => onRemove(i)} disabled={disabled} style={styles.removeBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`}>
               <Ionicons name="close" size={16} color={theme.color.cream} />
@@ -80,6 +96,8 @@ const styles = StyleSheet.create({
   thumbImage: { width: '100%', height: '100%' },
   coverTag: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.color.gold, paddingVertical: 2, alignItems: 'center' },
   coverTagText: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.dusk },
+  settingsBtn: { position: 'absolute', top: 4, left: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: theme.color.photoScrim, alignItems: 'center', justifyContent: 'center' },
+  settingsBtnFilled: { backgroundColor: theme.color.gold },
   removeBtn: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: theme.color.photoScrim, alignItems: 'center', justifyContent: 'center' },
   addTile: { width: THUMB, height: THUMB, borderRadius: theme.radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
   addText: { fontFamily: theme.font.body, fontSize: 11, color: theme.color.gold, marginTop: 2 },

@@ -54,6 +54,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
 import { formatDMS, formatPlaceLine, formatDecimalCoords } from '@/lib/geocoding';
 import { SpotDetailSkeleton } from '@/components/skeletons/SpotDetailSkeleton';
+import { exposureLine, gearLine } from '@/lib/photoSettings';
 
 /** The spot plus creator profile fields, as returned by the get_spot RPC. */
 type SpotDetail = {
@@ -125,6 +126,10 @@ export default function SpotDetail() {
   // (20260944000000_spot_place_details.sql). Older spots only have location_label.
   // Set once the owner has edited the spot (20260947000000_edit_spot.sql).
   const [editedAt, setEditedAt] = useState<string | null>(null);
+  // The carousel photo on screen, for its camera-settings line, and the
+  // spot's "Gear & tips" note.
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [gearTips, setGearTips] = useState<string | null>(null);
   const [place, setPlace] = useState<{
     place_name: string | null; place_locality: string | null; place_state: string | null;
     place_country: string | null; place_postcode: string | null; location_label: string | null;
@@ -150,7 +155,7 @@ export default function SpotDetail() {
     const [{ data: spotData, error: spotError }, { data: extraRow, error: extraError }, photoMap] = await Promise.all([
       supabase.rpc('get_spot', { spot_id: id }).single(),
       supabase.from('spots')
-        .select('styled_photo_url, capture_lat, capture_lng, capture_altitude, captured_at, weather_temp_c, weather_condition, capture_place_name, capture_address, place_name, place_locality, place_state, place_country, place_postcode, location_label, edited_at')
+        .select('styled_photo_url, capture_lat, capture_lng, capture_altitude, captured_at, weather_temp_c, weather_condition, capture_place_name, capture_address, place_name, place_locality, place_state, place_country, place_postcode, location_label, edited_at, gear_tips')
         .eq('id', id).maybeSingle(),
       fetchSpotPhotos([id]),
     ]);
@@ -172,6 +177,8 @@ export default function SpotDetail() {
     setGeoTag(extraRow ?? null);
     setPlace(extraRow ?? null);
     setEditedAt(extraRow?.edited_at ?? null);
+    setGearTips(extraRow?.gear_tips ?? null);
+    setPhotoIndex(0);
 
     // Everything below is independent, so fire it all at once (house
     // pattern, see .claude/rules/react-native.md) instead of one by one.
@@ -329,6 +336,9 @@ export default function SpotDetail() {
     ]);
   }
 
+  // Settings of the photo the carousel is showing (none for older spots).
+  const currentSettings = photos[photoIndex]?.settings ?? null;
+
   // "Tawang · Arunachal Pradesh · India · PIN 790104" (only spots with a place_name store the parts).
   const placeLine = place?.place_name
     ? formatPlaceLine({ locality: place.place_locality, state: place.place_state, country: place.place_country, postcode: place.place_postcode })
@@ -382,6 +392,7 @@ export default function SpotDetail() {
             height={300}
             label={spot.title}
             onPress={(i) => { setViewerIndex(i); setViewerVisible(true); }}
+            onIndexChange={setPhotoIndex}
           />
           <Pressable onPress={() => router.back()} style={[styles.backBtn, { top: insets.top + 10 }]}>
             <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
@@ -419,7 +430,23 @@ export default function SpotDetail() {
             {spot.time_of_day && <View style={styles.tag}><Text style={styles.tagText}>{spot.time_of_day}</Text></View>}
             {spot.best_time && <View style={styles.tag}><Text style={styles.tagText}>{spot.best_time}</Text></View>}
           </View>
+          {/* How the photo on screen was shot (follows the carousel). */}
+          {currentSettings && (exposureLine(currentSettings) || gearLine(currentSettings)) ? (
+            <View style={styles.settingsBlock} accessible accessibilityLabel={`Camera settings: ${[exposureLine(currentSettings), gearLine(currentSettings)].filter(Boolean).join(', ')}`}>
+              <Ionicons name="aperture-outline" size={14} color={theme.color.gold} />
+              <View style={styles.settingsText}>
+                {exposureLine(currentSettings) ? <Text style={styles.settingsLine}>{exposureLine(currentSettings)}</Text> : null}
+                {gearLine(currentSettings) ? <Text style={styles.settingsGear}>{gearLine(currentSettings)}</Text> : null}
+              </View>
+            </View>
+          ) : null}
           {spot.description && <Text style={styles.description}>{spot.description}</Text>}
+          {gearTips ? (
+            <View style={styles.gearBlock}>
+              <Text style={styles.gearLabel}>Gear & tips</Text>
+              <Text style={styles.gearText}>{gearTips}</Text>
+            </View>
+          ) : null}
           {/* "· edited": people may have liked or commented on an earlier version. */}
           <Text style={styles.timeAgo}>{formatTimeAgo(spot.created_at)}{editedAt ? ' · edited' : ''}</Text>
           {/* Live-capture geo tag: place, coordinates in degrees/minutes/seconds, altitude and weather, shown only when capture coordinates exist. */}
@@ -663,6 +690,14 @@ const styles = StyleSheet.create({
   tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 20, paddingVertical: 5, paddingHorizontal: 12 },
   tagText: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.gold },
   description: { fontFamily: theme.font.bodyRegular, fontSize: 14, color: theme.color.cream, marginTop: 14, lineHeight: 20 },
+  // Camera settings (data, so IBM Plex Mono) and the Gear & tips note.
+  settingsBlock: { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-start' },
+  settingsText: { flex: 1 },
+  settingsLine: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.cream },
+  settingsGear: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted, marginTop: 4 },
+  gearBlock: { marginTop: 16, padding: 12, borderRadius: theme.radius.sm, backgroundColor: theme.color.surface },
+  gearLabel: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.gold, marginBottom: 4 },
+  gearText: { fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream, lineHeight: 19 },
   timeAgo: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted, marginTop: 8 },
   geoTagText: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.gold, marginTop: 4 },
   geoTagAddress: { fontFamily: theme.font.bodyRegular, fontSize: 10.5, color: theme.color.muted, marginTop: 2 },

@@ -4,13 +4,18 @@
  * Kept free of Supabase and React so they can be unit-tested
  * (__tests__/spotDraft-test.ts). lib/spotSave.ts does the actual saving.
  */
+import type { PhotoSettings } from '@/lib/photoSettings';
 
 /**
  * A photo in the Add/Edit Spot form. A photo already stored on the spot has
  * a `storagePath` (its key in the bucket) and its public URL as `uri`; a
  * newly picked one has neither and is uploaded on save.
  */
-export type DraftPhoto = { uri: string; width: number | null; height: number | null; storagePath?: string };
+export type DraftPhoto = {
+  uri: string; width: number | null; height: number | null; storagePath?: string;
+  // How it was shot (prefilled from EXIF, editable); see lib/photoSettings.ts.
+  settings?: PhotoSettings;
+};
 
 /**
  * Photo-style settings; `key` is a PhotoStyleKey ('none' = no style).

@@ -44,6 +44,7 @@ import { getCurrentWeather } from '@/lib/weather';
 import { reverseGeocode, formatDMS } from '@/lib/geocoding';
 import { saveViewAsImage, saveLocalUriToGallery } from '@/lib/media';
 import { useSpotCameraStore, type CapturedPhoto } from '@/store/spotCamera';
+import { settingsFromExif, type PhotoSettings } from '@/lib/photoSettings';
 
 /**
  * Everything resolved about where the photo was taken. Every field is null
@@ -52,7 +53,7 @@ import { useSpotCameraStore, type CapturedPhoto } from '@/store/spotCamera';
  */
 type GeoData = { lat: number | null; lng: number | null; altitude: number | null; placeName: string | null; address: string | null; weatherTempC: number | null; weatherCondition: string | null; mapImageUri: string | null };
 /** The raw capture from expo-camera, plus an ISO timestamp taken right after the shutter. */
-type Photo = { uri: string; width: number; height: number; capturedAt: string };
+type Photo = { uri: string; width: number; height: number; capturedAt: string; settings: PhotoSettings };
 
 // Same free OpenFreeMap style already used by the main Map tab (app/(tabs)/map.tsx)
 // — the mini-map on the geo-tag card should look like the same map, and it
@@ -122,10 +123,12 @@ export default function SpotCamera() {
     if (!cameraRef.current || capturing) return;
     setCapturing(true);
     try {
-      const result = await cameraRef.current.takePictureAsync({ quality: 0.85 });
+      // exif: read back how the shot was taken (ISO, shutter, aperture…) to
+      // prefill its camera settings in Add Spot. Only those values are kept.
+      const result = await cameraRef.current.takePictureAsync({ quality: 0.85, exif: true });
       if (!result?.uri) return;
       const capturedAt = new Date().toISOString();
-      setPhoto({ uri: result.uri, width: result.width, height: result.height, capturedAt });
+      setPhoto({ uri: result.uri, width: result.width, height: result.height, capturedAt, settings: settingsFromExif(result.exif as Record<string, unknown> | undefined) });
       // Deliberately not awaited: the review screen shows immediately.
       resolveGeoData();
     } finally {
@@ -243,6 +246,7 @@ export default function SpotCamera() {
       lng: geo?.lng ?? null,
       altitude: geo?.altitude ?? null,
       capturedAt: photo.capturedAt,
+      settings: photo.settings,
       placeName: geo?.placeName ?? null,
       address: geo?.address ?? null,
       weatherTempC: geo?.weatherTempC ?? null,

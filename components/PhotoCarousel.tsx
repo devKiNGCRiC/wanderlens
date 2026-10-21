@@ -27,17 +27,23 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   // Used in accessibility labels, e.g. the spot title.
   label?: string;
+  // Called with the page index after a swipe settles (Spot Detail shows that photo's camera settings).
+  onIndexChange?: (index: number) => void;
 };
 
-export function PhotoCarousel({ photos, height, onPress, style, label = 'Spot photo' }: Props) {
+export function PhotoCarousel({ photos, height, onPress, style, label = 'Spot photo', onIndexChange }: Props) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width), []);
   // Settled page after a swipe; rounding absorbs sub-pixel offsets.
   const onMomentumEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (width > 0) setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
-  }, [width]);
+    if (width > 0) {
+      const next = Math.round(e.nativeEvent.contentOffset.x / width);
+      setIndex(next);
+      onIndexChange?.(next);
+    }
+  }, [width, onIndexChange]);
   const getItemLayout = useCallback((_: ArrayLike<SpotPhoto> | null | undefined, i: number) => ({ length: width, offset: width * i, index: i }), [width]);
   const renderItem = useCallback(({ item, index: i }: { item: SpotPhoto; index: number }) => (
     <Pressable

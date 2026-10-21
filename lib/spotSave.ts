@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase';
 import { composeLocationLabel, type PlaceDetails } from '@/lib/geocoding';
 import { uploadSpotPhoto, uploadStyledCover, removeSpotFiles, pathFromPublicUrl, type UploadedPhoto } from '@/lib/spotPhotos';
 import { newPhotos, droppedPaths, styleAction, type DraftPhoto, type DraftStyle } from '@/lib/spotDraft';
+import { settingsToRow } from '@/lib/photoSettings';
 import type { CapturedPhoto } from '@/store/spotCamera';
 
 export type SpotDraft = {
@@ -28,6 +29,8 @@ export type SpotDraft = {
   location: { lat: number; lng: number; details: PlaceDetails };
   placeName: string;
   style: DraftStyle;
+  // Optional "Gear & tips" note: tripod, filters, timing (what EXIF can't say).
+  gearTips: string;
 };
 
 /** What the spot looked like when the edit screen opened. */
@@ -69,6 +72,7 @@ function sharedColumns(d: SpotDraft) {
     photo_style: d.style.key === 'none' ? null : d.style.key,
     style_caption: d.style.key === 'none' ? null : d.style.caption || null,
     style_caption_font: d.style.key === 'none' ? null : d.style.font,
+    gear_tips: d.gearTips.trim() || null,
   };
 }
 
@@ -125,7 +129,10 @@ export async function createSpot(userId: string, draft: SpotDraft, capture: Capt
     spotId = row.id as string;
 
     const { error: photosError } = await supabase.from('spot_photos').insert(
-      final.map((p, position) => ({ spot_id: spotId, position, storage_path: p.storage_path, width: p.width, height: p.height }))
+      final.map((p, position) => ({
+        spot_id: spotId, position, storage_path: p.storage_path, width: p.width, height: p.height,
+        ...settingsToRow(draft.photos[position].settings),
+      }))
     );
     if (photosError) throw photosError;
     return spotId;
@@ -182,7 +189,7 @@ export async function updateSpot(userId: string, spotId: string, draft: SpotDraf
     const { data: dropped, error } = await supabase.rpc('save_spot_edit', {
       p_spot_id: spotId,
       p_fields: { ...columns, photo_url: final[0].photo_url, styled_photo_url: styledPhotoUrl },
-      p_photos: final.map(({ storage_path, width, height }) => ({ storage_path, width, height })),
+      p_photos: final.map(({ storage_path, width, height }, i) => ({ storage_path, width, height, ...settingsToRow(draft.photos[i].settings) })),
     });
     if (error) throw error;
 

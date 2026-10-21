@@ -10,7 +10,10 @@ because this is native.
 `spot_likes`, `spot_comments`, `comment_likes`, `saved_spots`, `connections`,
 `trails`, `notes`, `blocked_users`
 
-**`spot_photos`** stores only `storage_path`; build the URL with
+**`spot_photos`** also holds each photo's camera settings (`iso`,
+`shutter_speed`, `aperture`, `focal_length_mm`, `camera`, `lens`,
+`white_balance`; read/written via `lib/photoSettings.ts`), and `spots` has a
+`gear_tips` note. **`spot_photos`** stores only `storage_path`; build the URL with
 `getPublicUrl` (`lib/spotPhotos.ts`). Never store a client-supplied URL — a
 trigger on `spots` (`20260941000000_security_hardening.sql`) rejects photo
 URLs that aren't the owner's own files in this project's bucket.

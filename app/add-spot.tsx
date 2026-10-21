@@ -67,6 +67,8 @@ import { PhotoStylePicker } from '@/components/PhotoStylePicker';
 import { CaptionFontPicker } from '@/components/CaptionFontPicker';
 import { captureViewAsBase64 } from '@/lib/media';
 import { PhotoPickerStrip } from '@/components/PhotoPickerStrip';
+import { PhotoSettingsSheet } from '@/components/PhotoSettingsSheet';
+import { settingsFromExif, isEmptySettings, type PhotoSettings } from '@/lib/photoSettings';
 import { MAX_SPOT_PHOTOS, resizeToJpeg, toLocalUri, fetchSpotPhotoRecords, pathFromPublicUrl } from '@/lib/spotPhotos';
 import { createSpot, updateSpot, type OriginalSpot, type SpotDraft } from '@/lib/spotSave';
 import type { DraftPhoto } from '@/lib/spotDraft';
@@ -172,6 +174,10 @@ export default function AddSpot() {
   // Set by the first Save that finds something missing: from then on each
   // still-empty required field is flagged next to its label.
   const [showMissing, setShowMissing] = useState(false);
+  // Optional "Gear & tips" note for the spot (tripod, filters, timing).
+  const [gearTips, setGearTips] = useState('');
+  // Which photo's camera settings are open in PhotoSettingsSheet, if any.
+  const [settingsFor, setSettingsFor] = useState<number | null>(null);
 
   // Location state: which input mode is active ('here' = GPS, 'remote' =
   // search), the search text, the confirmed location, and a busy flag
@@ -237,7 +243,7 @@ export default function AddSpot() {
   useFocusEffect(
     useCallbackSafe(() => {
       if (captured) {
-        setPhotos((prev) => (prev.length < MAX_SPOT_PHOTOS ? [...prev, { uri: captured.uri, width: captured.width || null, height: captured.height || null }] : prev));
+        setPhotos((prev) => (prev.length < MAX_SPOT_PHOTOS ? [...prev, { uri: captured.uri, width: captured.width || null, height: captured.height || null, settings: captured.settings }] : prev));
         setCaptureGeoData((prev) => prev ?? captured);
         setCaptured(null);
       }
@@ -264,9 +270,15 @@ export default function AddSpot() {
       // Respected on Android 13+ / iOS 14+; the slice below enforces it everywhere else.
       selectionLimit: room,
       orderedSelection: true,
+      // Read each photo's EXIF to prefill its camera settings. Only those
+      // values are kept; the uploaded file is re-encoded without EXIF.
+      exif: true,
     });
     if (result.canceled) return;
-    const picked: DraftPhoto[] = result.assets.map((a) => ({ uri: a.uri, width: a.width || null, height: a.height || null }));
+    const picked: DraftPhoto[] = result.assets.map((a) => ({
+      uri: a.uri, width: a.width || null, height: a.height || null,
+      settings: settingsFromExif(a.exif as Record<string, unknown> | null | undefined),
+    }));
     setPhotos((prev) => {
       // Skip duplicates (the same library photo picked twice) and cap the total.
       const fresh = picked.filter((p) => !prev.some((q) => q.uri === p.uri));
@@ -442,7 +454,8 @@ export default function AddSpot() {
     title, description, bestTime, genre: genre ?? '', timeOfDay, photos,
     location: resolvedLocation, placeName,
     style: { key: photoStyle, caption: styleCaption, font: styleCaptionFont, removeOld: removeOldStyle },
-  } : null), [title, description, bestTime, genre, timeOfDay, photos, resolvedLocation, placeName, photoStyle, styleCaption, styleCaptionFont, removeOldStyle]);
+    gearTips,
+  } : null), [title, description, bestTime, genre, timeOfDay, photos, resolvedLocation, placeName, photoStyle, styleCaption, styleCaptionFont, removeOldStyle, gearTips]);
   const snapshot = useMemo(() => JSON.stringify(draft), [draft]);
   const dirty = isEdit && initialSnapshot !== null && snapshot !== initialSnapshot;
 
@@ -462,7 +475,7 @@ export default function AddSpot() {
         // get_spot gives lat/lng (the table's geography column doesn't read back as numbers).
         supabase.rpc('get_spot', { spot_id: editId }).single(),
         supabase.from('spots')
-          .select('title, description, best_time, genre, time_of_day, photo_url, styled_photo_url, photo_style, style_caption, style_caption_font, place_name, place_locality, place_district, place_state, place_country, place_postcode, location_label, created_by')
+          .select('title, description, best_time, genre, time_of_day, photo_url, styled_photo_url, photo_style, style_caption, style_caption_font, gear_tips, place_name, place_locality, place_district, place_state, place_country, place_postcode, location_label, created_by')
           .eq('id', editId).maybeSingle(),
         fetchSpotPhotoRecords(editId),
         // Where it was first posted (private; owner only): the 2 km limit's centre.
@@ -471,7 +484,7 @@ export default function AddSpot() {
       if (cancelled) return;
       const spot = row as null | {
         title: string; description: string | null; best_time: string | null; genre: string | null; time_of_day: string | null;
-        photo_url: string | null; styled_photo_url: string | null; photo_style: string | null; style_caption: string | null; style_caption_font: string | null;
+        photo_url: string | null; styled_photo_url: string | null; photo_style: string | null; style_caption: string | null; style_caption_font: string | null; gear_tips: string | null;
         place_name: string | null; place_locality: string | null; place_district: string | null; place_state: string | null;
         place_country: string | null; place_postcode: string | null; location_label: string | null; created_by: string | null;
       };
@@ -483,7 +496,7 @@ export default function AddSpot() {
       }
 
       // Photos: spot_photos rows in order, or (posted before multi-photo) just the cover.
-      let loaded: DraftPhoto[] = records.map((r) => ({ uri: r.photo_url, width: r.width, height: r.height, storagePath: r.storage_path }));
+      let loaded: DraftPhoto[] = records.map((r) => ({ uri: r.photo_url, width: r.width, height: r.height, storagePath: r.storage_path, settings: r.settings }));
       if (loaded.length === 0 && spot.photo_url) {
         const path = pathFromPublicUrl(spot.photo_url);
         if (path) {
@@ -525,6 +538,7 @@ export default function AddSpot() {
       // Their name is theirs: fine-tuning the pin keeps it.
       nameEditedRef.current = true;
       setPhotoStyle(styleKey);
+      setGearTips(spot.gear_tips ?? '');
       setStyleCaption(spot.style_caption ?? '');
       setStyleCaptionFont((spot.style_caption_font as CaptionFontKey | null) ?? 'displayItalic');
       const origin = (originRows as { lat: number; lng: number }[] | null)?.[0];
@@ -535,6 +549,7 @@ export default function AddSpot() {
         title: spot.title ?? '', description: spot.description ?? '', bestTime: spot.best_time ?? '', genre: g, timeOfDay: spot.time_of_day,
         photos: loaded, location: loc, placeName: name,
         style: { key: styleKey, caption: spot.style_caption ?? '', font: (spot.style_caption_font as CaptionFontKey | null) ?? 'displayItalic', removeOld: false },
+        gearTips: spot.gear_tips ?? '',
       }));
       setEditLoading(false);
     })();
@@ -671,7 +686,15 @@ export default function AddSpot() {
         {hero ? (
           <>
             <Image source={{ uri: hero }} style={styles.preview} />
-            <PhotoPickerStrip uris={photos.map((p) => p.uri)} onMakeCover={makeCover} onRemove={removePhoto} onAdd={addMorePhotos} disabled={saving} />
+            <PhotoPickerStrip
+              uris={photos.map((p) => p.uri)}
+              onMakeCover={makeCover}
+              onRemove={removePhoto}
+              onAdd={addMorePhotos}
+              onEditSettings={setSettingsFor}
+              hasSettings={photos.map((p) => !isEmptySettings(p.settings))}
+              disabled={saving}
+            />
           </>
         ) : (
           <View style={styles.photoButtons}>
@@ -807,6 +830,18 @@ export default function AddSpot() {
         <Text style={styles.label}>Description (optional)</Text>
         <TextInput style={[styles.input, styles.multiline]} placeholder="Any tips for other photographers?" placeholderTextColor={theme.color.muted} value={description} onChangeText={setDescription} multiline />
 
+        {/* What EXIF can't capture. Each photo's own settings are on its thumbnail's aperture button. */}
+        <Text style={styles.label}>Gear & tips (optional)</Text>
+        <TextInput
+          style={[styles.input, styles.multiline]}
+          placeholder="e.g. Tripod, 6-stop ND filter, arrive 20 min before sunrise"
+          placeholderTextColor={theme.color.muted}
+          value={gearTips}
+          onChangeText={setGearTips}
+          multiline
+          maxLength={500}
+        />
+
         {/* Submit button; disabled and showing a spinner while uploading. */}
         <Pressable
           style={[styles.submit, isEdit && !dirty && !saving && styles.submitDisabled]}
@@ -822,6 +857,17 @@ export default function AddSpot() {
         </Pressable>
       </KeyboardAwareScrollView>
       )}
+      {/* One photo's camera settings, opened from its thumbnail. */}
+      <PhotoSettingsSheet
+        visible={settingsFor !== null}
+        initial={settingsFor !== null ? photos[settingsFor]?.settings ?? null : null}
+        onClose={() => setSettingsFor(null)}
+        onSave={(settings: PhotoSettings) => {
+          const index = settingsFor;
+          setPhotos((prev) => prev.map((p, i) => (i === index ? { ...p, settings } : p)));
+          setSettingsFor(null);
+        }}
+      />
     </ScreenBackground>
   );
 }
