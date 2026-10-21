@@ -68,7 +68,7 @@ import { CaptionFontPicker } from '@/components/CaptionFontPicker';
 import { captureViewAsBase64 } from '@/lib/media';
 import { PhotoPickerStrip } from '@/components/PhotoPickerStrip';
 import { PhotoSettingsSheet } from '@/components/PhotoSettingsSheet';
-import { settingsFromExif, isEmptySettings, type PhotoSettings } from '@/lib/photoSettings';
+import { settingsFromExif, isEmptySettings, EMPTY_SETTINGS, type PhotoSettings } from '@/lib/photoSettings';
 import { MAX_SPOT_PHOTOS, resizeToJpeg, toLocalUri, fetchSpotPhotoRecords, pathFromPublicUrl } from '@/lib/spotPhotos';
 import { createSpot, updateSpot, type OriginalSpot, type SpotDraft } from '@/lib/spotSave';
 import type { DraftPhoto } from '@/lib/spotDraft';
@@ -489,14 +489,16 @@ export default function AddSpot() {
         place_country: string | null; place_postcode: string | null; location_label: string | null; created_by: string | null;
       };
       const coords = core as { lat: number; lng: number } | null;
-      if (coreError || rowError || !spot || !coords || spot.created_by !== userId) {
+      // records === null: the photo list couldn't be read. Editing then would
+      // treat the spot as cover-only and drop its other photos on save.
+      if (coreError || rowError || !spot || !coords || spot.created_by !== userId || records === null) {
         setEditLoadError(true);
         setEditLoading(false);
         return;
       }
 
       // Photos: spot_photos rows in order, or (posted before multi-photo) just the cover.
-      let loaded: DraftPhoto[] = records.map((r) => ({ uri: r.photo_url, width: r.width, height: r.height, storagePath: r.storage_path, settings: r.settings }));
+      let loaded: DraftPhoto[] = (records ?? []).map((r) => ({ uri: r.photo_url, width: r.width, height: r.height, storagePath: r.storage_path, settings: r.settings }));
       if (loaded.length === 0 && spot.photo_url) {
         const path = pathFromPublicUrl(spot.photo_url);
         if (path) {
@@ -506,12 +508,14 @@ export default function AddSpot() {
             Image.getSize(spot.photo_url!, (width, height) => resolve({ width, height }), () => resolve(null))
           );
           if (cancelled) return;
-          loaded = [{ uri: spot.photo_url, width: size?.width ?? null, height: size?.height ?? null, storagePath: path }];
+          // Empty settings object (not missing), so pressing Done in the
+          // settings sheet without changes doesn't count as an edit.
+          loaded = [{ uri: spot.photo_url, width: size?.width ?? null, height: size?.height ?? null, storagePath: path, settings: EMPTY_SETTINGS }];
         }
       }
       originalRef.current = {
         photoPaths: loaded.map((p) => p.storagePath!),
-        photoRows: records.map(({ storage_path, width, height }) => ({ storage_path, width, height })),
+        photoRows: (records ?? []).map(({ storage_path, width, height }) => ({ storage_path, width, height })),
         styledPhotoUrl: spot.styled_photo_url,
         style: { key: spot.photo_style, caption: spot.style_caption, font: spot.style_caption_font },
       };
@@ -841,6 +845,7 @@ export default function AddSpot() {
           multiline
           maxLength={500}
         />
+        {gearTips.length > 400 ? <Text style={styles.counter}>{gearTips.length}/500</Text> : null}
 
         {/* Submit button; disabled and showing a spinner while uploading. */}
         <Pressable
@@ -919,6 +924,7 @@ const styles = StyleSheet.create({
   fineTuneText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.gold, textDecorationLine: 'underline' },
   // Submit button
   submit: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
+  counter: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.muted, textAlign: 'right', marginTop: 4 },
   submitText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
   submitDisabled: { opacity: 0.5 },
   // Edit mode loading / error

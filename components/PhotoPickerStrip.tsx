@@ -36,7 +36,8 @@ export function PhotoPickerStrip({ uris, onMakeCover, onRemove, onAdd, onEditSet
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {uris.map((uri, i) => (
-          <View key={uri} style={styles.thumbWrap}>
+          <View key={uri} style={[styles.column, disabled && styles.disabled]}>
+          <View style={styles.thumbWrap}>
             <Pressable
               onPress={() => onMakeCover(i)}
               disabled={disabled || i === 0}
@@ -52,23 +53,26 @@ export function PhotoPickerStrip({ uris, onMakeCover, onRemove, onAdd, onEditSet
                 </View>
               )}
             </Pressable>
-            {/* Camera settings for this photo: gold when filled (often from EXIF). */}
-            {onEditSettings && (
-              <Pressable
-                onPress={() => onEditSettings(i)}
-                disabled={disabled}
-                style={[styles.settingsBtn, hasSettings?.[i] && styles.settingsBtnFilled]}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={`Camera settings for photo ${i + 1}${hasSettings?.[i] ? ', filled in' : ''}`}
-              >
-                <Ionicons name="aperture-outline" size={15} color={hasSettings?.[i] ? theme.color.dusk : theme.color.cream} />
-              </Pressable>
-            )}
             {/* Inside the thumbnail, so the ScrollView never clips its touch area. */}
             <Pressable onPress={() => onRemove(i)} disabled={disabled} style={styles.removeBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`}>
               <Ionicons name="close" size={16} color={theme.color.cream} />
             </Pressable>
+          </View>
+          {/* Camera settings, under the photo rather than on it, so the image
+              stays clear. A check (not a colour) marks it filled, often from EXIF. */}
+          {onEditSettings && (
+            <Pressable
+              onPress={() => onEditSettings(i)}
+              disabled={disabled}
+              style={styles.settingsBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Camera settings for photo ${i + 1}${hasSettings?.[i] ? ', filled in' : ', not set'}`}
+            >
+              <Ionicons name="aperture-outline" size={14} color={theme.color.gold} />
+              <Text style={styles.settingsText}>Settings</Text>
+              {hasSettings?.[i] ? <Ionicons name="checkmark-circle" size={13} color={theme.color.success} /> : null}
+            </Pressable>
+          )}
           </View>
         ))}
         {!full && (
@@ -81,6 +85,7 @@ export function PhotoPickerStrip({ uris, onMakeCover, onRemove, onAdd, onEditSet
       <Text style={styles.hint}>
         <Text style={styles.hintCount}>{uris.length}/{MAX_SPOT_PHOTOS}</Text>
         {'  '}{full ? 'that’s the full roll' : uris.length > 1 ? 'tap a photo to make it the cover' : 'add more angles of this spot'}
+        {onEditSettings ? ' · Settings holds each shot’s ISO, shutter and more' : ''}
       </Text>
     </View>
   );
@@ -90,14 +95,16 @@ const THUMB = 84;
 
 const styles = StyleSheet.create({
   row: { gap: 12, paddingTop: 4, paddingRight: 12 },
+  column: { width: THUMB },
+  disabled: { opacity: 0.5 },
   thumbWrap: { width: THUMB, height: THUMB },
   thumb: { width: THUMB, height: THUMB, borderRadius: theme.radius.sm, overflow: 'hidden', borderWidth: 1, borderColor: theme.color.surface2 },
   thumbCover: { borderWidth: 2, borderColor: theme.color.gold },
   thumbImage: { width: '100%', height: '100%' },
   coverTag: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.color.gold, paddingVertical: 2, alignItems: 'center' },
   coverTagText: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.dusk },
-  settingsBtn: { position: 'absolute', top: 4, left: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: theme.color.photoScrim, alignItems: 'center', justifyContent: 'center' },
-  settingsBtnFilled: { backgroundColor: theme.color.gold },
+  settingsBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  settingsText: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.gold },
   removeBtn: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: theme.color.photoScrim, alignItems: 'center', justifyContent: 'center' },
   addTile: { width: THUMB, height: THUMB, borderRadius: theme.radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
   addText: { fontFamily: theme.font.body, fontSize: 11, color: theme.color.gold, marginTop: 2 },

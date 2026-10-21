@@ -1,7 +1,7 @@
 // Camera settings: reading messy EXIF, normalising typed values, and display lines.
 import { describe, it, expect } from '@jest/globals';
 import {
-  settingsFromExif, shutterFromSeconds, parseShutter, exposureLine, gearLine,
+  settingsFromExif, shutterFromSeconds, parseShutter, parseSettingNumber, exposureLine, gearLine,
   isEmptySettings, settingsToRow, settingsFromRow, EMPTY_SETTINGS,
 } from '@/lib/photoSettings';
 
@@ -13,6 +13,9 @@ describe('shutterFromSeconds', () => {
   });
   it('keeps awkward sub-second values as decimals', () => {
     expect(shutterFromSeconds(0.4)).toBe('0.4');
+  });
+  it('shows just-under-a-second as 1, not 1/1', () => {
+    expect(shutterFromSeconds(0.97)).toBe('1');
   });
   it('shows whole and long exposures in seconds', () => {
     expect(shutterFromSeconds(2)).toBe('2');
@@ -43,6 +46,13 @@ describe('settingsFromExif', () => {
     });
     expect(s).toEqual({ iso: 400, shutter: '1/100', aperture: 1.8, focalMm: 4.3, camera: 'Google Pixel 8', lens: null, whiteBalance: 'Manual' });
   });
+  it('reads iOS-style nested {Exif} / {TIFF} dictionaries', () => {
+    const s = settingsFromExif({
+      '{Exif}': { ISOSpeedRatings: [64], ExposureTime: 0.002, FNumber: 1.78, FocalLength: 6.86, LensModel: 'iPhone 15 Pro back camera' },
+      '{TIFF}': { Make: 'Apple', Model: 'iPhone 15 Pro' },
+    });
+    expect(s).toEqual({ iso: 64, shutter: '1/500', aperture: 1.8, focalMm: 6.9, camera: 'Apple iPhone 15 Pro', lens: 'iPhone 15 Pro back camera', whiteBalance: null });
+  });
   it('does not repeat the make when the model already includes it', () => {
     expect(settingsFromExif({ Make: 'Canon', Model: 'Canon EOS R6' }).camera).toBe('Canon EOS R6');
   });
@@ -61,11 +71,28 @@ describe('parseShutter', () => {
     expect(parseShutter('30"')).toBe('30');
     expect(parseShutter('0.5')).toBe('0.5');
   });
+  it('accepts a decimal comma', () => {
+    expect(parseShutter('0,5')).toBe('0.5');
+  });
   it('rejects anything else', () => {
     expect(parseShutter('')).toBeNull();
     expect(parseShutter('fast')).toBeNull();
     expect(parseShutter('1/0')).toBeNull();
     expect(parseShutter('-2')).toBeNull();
+  });
+});
+
+describe('parseSettingNumber', () => {
+  it('reads plain, decorated and comma-decimal numbers', () => {
+    expect(parseSettingNumber('2.8', 0.5, 64)).toBe(2.8);
+    expect(parseSettingNumber('f/2,8', 0.5, 64)).toBe(2.8);
+    expect(parseSettingNumber('24mm', 1, 2000)).toBe(24);
+    expect(parseSettingNumber('ISO 400', 1, 409600)).toBe(400);
+  });
+  it('rejects empty, unreadable and out-of-range values', () => {
+    expect(parseSettingNumber('', 1, 10)).toBeNull();
+    expect(parseSettingNumber('fast', 1, 10)).toBeNull();
+    expect(parseSettingNumber('99', 0.5, 64)).toBeNull();
   });
 });
 

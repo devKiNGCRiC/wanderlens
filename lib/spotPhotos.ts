@@ -52,7 +52,12 @@ export async function fetchSpotPhotos(spotIds: string[]): Promise<Map<string, Sp
     .select(`spot_id, storage_path, width, height, ${SETTINGS_COLUMNS}`)
     .in('spot_id', spotIds)
     .order('position');
-  if (error || !data) return bySpot;
+  if (error || !data) {
+    // Callers fall back to the cover photo; log so a failure (e.g. a
+    // migration not yet applied) isn't invisible.
+    if (error) console.warn('spot photos failed', error.message);
+    return bySpot;
+  }
   for (const row of data as SpotPhotoRow[]) {
     const list = bySpot.get(row.spot_id) ?? [];
     list.push({ photo_url: publicUrl(row.storage_path), width: row.width, height: row.height, settings: settingsFromRow(row) });
@@ -162,14 +167,22 @@ export async function removeSpotFiles(paths: string[]): Promise<void> {
 /** One stored photo of a spot, as the edit screen needs it (with its storage key). */
 export type SpotPhotoRecord = { storage_path: string; photo_url: string; width: number; height: number; settings: PhotoSettings };
 
-/** A spot's photos in order (cover first), with storage keys; empty for spots posted before multi-photo or on error. */
-export async function fetchSpotPhotoRecords(spotId: string): Promise<SpotPhotoRecord[]> {
+/**
+ * A spot's photos in order (cover first), with storage keys; empty for spots
+ * posted before multi-photo. Returns **null on error**, not []: the editor
+ * would otherwise treat the spot as cover-only and saving would drop the
+ * other photos.
+ */
+export async function fetchSpotPhotoRecords(spotId: string): Promise<SpotPhotoRecord[] | null> {
   const { data, error } = await supabase
     .from('spot_photos')
     .select(`storage_path, width, height, ${SETTINGS_COLUMNS}`)
     .eq('spot_id', spotId)
     .order('position');
-  if (error || !data) return [];
+  if (error || !data) {
+    if (error) console.warn('spot photo records failed', error.message);
+    return null;
+  }
   return (data as (SpotPhotoRow & { storage_path: string })[]).map((r) => ({
     storage_path: r.storage_path, width: r.width, height: r.height,
     photo_url: publicUrl(r.storage_path), settings: settingsFromRow(r),

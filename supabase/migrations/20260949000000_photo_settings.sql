@@ -101,6 +101,11 @@ $$;
 -- ------------------------------------------------------------------
 -- 3. save_spot_edit stores gear tips and each photo's settings
 --    (same signature as 20260947000000_edit_spot.sql, so create or replace)
+--
+-- An app build from before this change doesn't send the new keys. Absent
+-- keys therefore KEEP the stored value (gear_tips, and each photo's
+-- settings matched by storage_path) instead of being cleared, so editing
+-- from an old build can't wipe them. A present key with null clears it.
 -- ------------------------------------------------------------------
 create or replace function public.save_spot_edit(p_spot_id uuid, p_fields jsonb, p_photos jsonb)
 returns text[]
@@ -111,6 +116,7 @@ declare
   v_count int;
   v_old text[];
   v_new text[];
+  v_prev jsonb;
 begin
   perform 1 from spots where id = p_spot_id and created_by = auth.uid() for update;
   if auth.uid() is null or not found then
@@ -139,20 +145,28 @@ begin
     photo_style = p_fields->>'photo_style',
     style_caption = p_fields->>'style_caption',
     style_caption_font = p_fields->>'style_caption_font',
-    gear_tips = p_fields->>'gear_tips',
+    gear_tips = case when p_fields ? 'gear_tips' then p_fields->>'gear_tips' else gear_tips end,
     photo_url = p_fields->>'photo_url',
     styled_photo_url = p_fields->>'styled_photo_url'
   where id = p_spot_id;
 
   select coalesce(array_agg(storage_path), '{}') into v_old from spot_photos where spot_id = p_spot_id;
   select array_agg(e->>'storage_path') into v_new from jsonb_array_elements(p_photos) e;
+  -- Current rows keyed by storage_path, for keys an older client didn't send.
+  select coalesce(jsonb_object_agg(sp.storage_path, to_jsonb(sp)), '{}') into v_prev
+  from spot_photos sp where sp.spot_id = p_spot_id;
 
   delete from spot_photos where spot_id = p_spot_id;
   insert into spot_photos (spot_id, storage_path, position, width, height,
                            iso, shutter_speed, aperture, focal_length_mm, camera, lens, white_balance)
   select p_spot_id, e->>'storage_path', (ord - 1)::smallint, (e->>'width')::int, (e->>'height')::int,
-         (e->>'iso')::int, e->>'shutter_speed', (e->>'aperture')::numeric, (e->>'focal_length_mm')::numeric,
-         e->>'camera', e->>'lens', e->>'white_balance'
+         (case when e ? 'iso' then e->>'iso' else v_prev->(e->>'storage_path')->>'iso' end)::int,
+         case when e ? 'shutter_speed' then e->>'shutter_speed' else v_prev->(e->>'storage_path')->>'shutter_speed' end,
+         (case when e ? 'aperture' then e->>'aperture' else v_prev->(e->>'storage_path')->>'aperture' end)::numeric,
+         (case when e ? 'focal_length_mm' then e->>'focal_length_mm' else v_prev->(e->>'storage_path')->>'focal_length_mm' end)::numeric,
+         case when e ? 'camera' then e->>'camera' else v_prev->(e->>'storage_path')->>'camera' end,
+         case when e ? 'lens' then e->>'lens' else v_prev->(e->>'storage_path')->>'lens' end,
+         case when e ? 'white_balance' then e->>'white_balance' else v_prev->(e->>'storage_path')->>'white_balance' end
   from jsonb_array_elements(p_photos) with ordinality as t(e, ord);
 
   return array(select unnest(v_old) except select unnest(v_new));

@@ -38,7 +38,7 @@
  * - Only the comment's author can edit it; the author OR the spot's owner
  *   can delete it (enforced in the UI here; RLS is the real boundary).
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { View, Text, Image, Pressable, ScrollView, TextInput, StyleSheet, Alert, Share, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -178,7 +178,6 @@ export default function SpotDetail() {
     setPlace(extraRow ?? null);
     setEditedAt(extraRow?.edited_at ?? null);
     setGearTips(extraRow?.gear_tips ?? null);
-    setPhotoIndex(0);
 
     // Everything below is independent, so fire it all at once (house
     // pattern, see .claude/rules/react-native.md) instead of one by one.
@@ -337,7 +336,15 @@ export default function SpotDetail() {
   }
 
   // Settings of the photo the carousel is showing (none for older spots).
+  const photoSetKey = photos.map((p) => p.photo_url).join('|');
+  // A different photo set means the carousel remounted on photo 1.
+  useEffect(() => { setPhotoIndex(0); }, [photoSetKey]);
   const currentSettings = photos[photoIndex]?.settings ?? null;
+  const currentExposure = currentSettings ? exposureLine(currentSettings) : '';
+  const currentGear = currentSettings ? gearLine(currentSettings) : '';
+  // If any photo has settings, every photo gets the line (a muted "none"
+  // when it has none), so swiping doesn't make the page jump.
+  const anyPhotoHasSettings = photos.some((p) => !!p.settings && (exposureLine(p.settings) || gearLine(p.settings)));
 
   // "Tawang · Arunachal Pradesh · India · PIN 790104" (only spots with a place_name store the parts).
   const placeLine = place?.place_name
@@ -388,6 +395,9 @@ export default function SpotDetail() {
         {/* Hero photo (tap for full screen) with a floating back button. */}
         <View>
           <PhotoCarousel
+            // Remounts (back to photo 1) only when the photo set itself
+            // changes, e.g. after an edit; a refocus keeps your place.
+            key={photoSetKey}
             photos={photos}
             height={300}
             label={spot.title}
@@ -431,19 +441,31 @@ export default function SpotDetail() {
             {spot.best_time && <View style={styles.tag}><Text style={styles.tagText}>{spot.best_time}</Text></View>}
           </View>
           {/* How the photo on screen was shot (follows the carousel). */}
-          {currentSettings && (exposureLine(currentSettings) || gearLine(currentSettings)) ? (
-            <View style={styles.settingsBlock} accessible accessibilityLabel={`Camera settings: ${[exposureLine(currentSettings), gearLine(currentSettings)].filter(Boolean).join(', ')}`}>
+          {anyPhotoHasSettings ? (
+            <View
+              style={styles.settingsBlock}
+              accessible
+              accessibilityLabel={currentExposure || currentGear
+                ? `Photo ${photoIndex + 1} camera settings: ${[currentExposure, currentGear].filter(Boolean).join(', ')}`
+                : `No camera settings for photo ${photoIndex + 1}`}>
               <Ionicons name="aperture-outline" size={14} color={theme.color.gold} />
               <View style={styles.settingsText}>
-                {exposureLine(currentSettings) ? <Text style={styles.settingsLine}>{exposureLine(currentSettings)}</Text> : null}
-                {gearLine(currentSettings) ? <Text style={styles.settingsGear}>{gearLine(currentSettings)}</Text> : null}
+                {photos.length > 1 ? <Text style={styles.settingsPrefix}>PHOTO {photoIndex + 1}/{photos.length}</Text> : null}
+                {currentExposure || currentGear ? (
+                  <>
+                    {currentExposure ? <Text style={styles.settingsLine}>{currentExposure}</Text> : null}
+                    {currentGear ? <Text style={styles.settingsGear}>{currentGear}</Text> : null}
+                  </>
+                ) : (
+                  <Text style={styles.settingsGear}>No camera settings for this photo</Text>
+                )}
               </View>
             </View>
           ) : null}
           {spot.description && <Text style={styles.description}>{spot.description}</Text>}
           {gearTips ? (
             <View style={styles.gearBlock}>
-              <Text style={styles.gearLabel}>Gear & tips</Text>
+              <Text style={styles.gearLabel} accessibilityRole="header">Gear & tips</Text>
               <Text style={styles.gearText}>{gearTips}</Text>
             </View>
           ) : null}
@@ -693,9 +715,10 @@ const styles = StyleSheet.create({
   // Camera settings (data, so IBM Plex Mono) and the Gear & tips note.
   settingsBlock: { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-start' },
   settingsText: { flex: 1 },
+  settingsPrefix: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.muted, letterSpacing: 0.5, marginBottom: 2 },
   settingsLine: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.cream },
   settingsGear: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted, marginTop: 4 },
-  gearBlock: { marginTop: 16, padding: 12, borderRadius: theme.radius.sm, backgroundColor: theme.color.surface },
+  gearBlock: { marginTop: 16, padding: 12, borderRadius: theme.radius.md, backgroundColor: theme.color.surface },
   gearLabel: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.gold, marginBottom: 4 },
   gearText: { fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream, lineHeight: 19 },
   timeAgo: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted, marginTop: 8 },

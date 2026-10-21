@@ -53,6 +53,8 @@ export function shutterFromSeconds(seconds: number | null): string | null {
   if (seconds == null || !(seconds > 0) || seconds > 3600) return null;
   if (seconds < 1) {
     const den = Math.round(1 / seconds);
+    // Just under a second (0.95–0.99): "1", not "1/1".
+    if (den <= 1) return '1';
     // Use a fraction only when it's close (within 10%): 0.004 -> "1/250",
     // but 0.4 s is "0.4", not "1/3".
     return Math.abs(1 / den - seconds) / seconds > 0.1 ? String(Number(seconds.toFixed(1))) : `1/${den}`;
@@ -67,9 +69,22 @@ function cameraName(make: string | null, model: string | null): string | null {
   return `${make} ${model}`;
 }
 
+/**
+ * One flat tag map. Android returns flat tags; iOS can nest them in
+ * "{Exif}" / "{TIFF}" dictionaries (Make and Model live in TIFF), so those
+ * are merged in, top-level values winning.
+ */
+function flattenExif(exif: Record<string, unknown>): Record<string, unknown> {
+  const nested = ['{Exif}', '{TIFF}', 'Exif', 'TIFF']
+    .map((k) => exif[k])
+    .filter((v): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v));
+  return Object.assign({}, ...nested, exif);
+}
+
 /** Prefill from a photo's EXIF object; anything missing or unreadable is null. */
-export function settingsFromExif(exif: Record<string, unknown> | null | undefined): PhotoSettings {
-  if (!exif || typeof exif !== 'object') return EMPTY_SETTINGS;
+export function settingsFromExif(raw: Record<string, unknown> | null | undefined): PhotoSettings {
+  if (!raw || typeof raw !== 'object') return EMPTY_SETTINGS;
+  const exif = flattenExif(raw);
   const iso = toNumber(exif.ISOSpeedRatings ?? exif.PhotographicSensitivity ?? exif.ISO);
   const aperture = toNumber(exif.FNumber ?? exif.ApertureValue_FNumber);
   const focal = toNumber(exif.FocalLength);
@@ -95,8 +110,19 @@ export function parseShutter(input: string): string | null {
   if (!t) return null;
   const frac = /^1\s*\/\s*(\d{1,5})$/.exec(t);
   if (frac) return Number(frac[1]) > 0 ? `1/${Number(frac[1])}` : null;
-  const n = Number(t);
+  // A decimal comma ("0,5") is how some keyboards type it.
+  const n = Number(t.replace(',', '.'));
   return Number.isFinite(n) && n > 0 && n <= 3600 ? String(n) : null;
+}
+
+/**
+ * A number in [min, max] from typed text, or null. Accepts a decimal comma
+ * ("2,8") and the usual decorations ("f/2.8", "24mm", "ISO 100").
+ */
+export function parseSettingNumber(text: string, min: number, max: number): number | null {
+  const t = text.trim().replace(/^iso\s*/i, '').replace(/^f\s*\//i, '').replace(/\s*mm$/i, '').replace(',', '.');
+  const n = Number(t);
+  return t !== '' && Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
 /** True when no setting is filled in. */

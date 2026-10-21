@@ -2,15 +2,18 @@
  * PhotoSettingsSheet, the bottom sheet for one photo's camera settings.
  *
  * Purpose: check or fill in how a photo was shot. Add Spot opens it from the
- * settings button on a thumbnail, already filled from the photo's EXIF where
- * the file had it (lib/photoSettings.ts). Everything is optional; "Clear"
- * removes them all. White balance has quick chips because EXIF only records
- * auto or manual, not the actual setting.
+ * "Settings" button under a thumbnail, already filled from the photo's EXIF
+ * where the file had it (lib/photoSettings.ts). Everything is optional;
+ * "Clear all" empties the form. White balance has quick chips because EXIF
+ * only records auto or manual, not the actual setting.
+ *
+ * Closing with unsaved changes (backdrop tap, Android back) asks first.
  */
-import { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
-import { parseShutter, EMPTY_SETTINGS, type PhotoSettings } from '@/lib/photoSettings';
+import { parseShutter, parseSettingNumber, EMPTY_SETTINGS, type PhotoSettings } from '@/lib/photoSettings';
 
 type Props = {
   visible: boolean;
@@ -37,15 +40,13 @@ function toDraft(s: PhotoSettings | null): Draft {
   };
 }
 
-/** A number in [min, max] from typed text ("f/2.8" and "24mm" are fine), or null. */
-function readNumber(text: string, min: number, max: number): number | null {
-  const n = Number(text.trim().replace(/^f\s*\//i, '').replace(/\s*mm$/i, ''));
-  return text.trim() !== '' && Number.isFinite(n) && n >= min && n <= max ? n : null;
-}
+const sameDraft = (a: Draft, b: Draft) => (Object.keys(a) as (keyof Draft)[]).every((k) => a[k].trim() === b[k].trim());
 
 export function PhotoSettingsSheet({ visible, initial, onClose, onSave }: Props) {
+  const insets = useSafeAreaInsets();
   const [d, setD] = useState<Draft>(toDraft(initial));
   const [showErrors, setShowErrors] = useState(false);
+  const start = useMemo(() => toDraft(initial), [initial]);
 
   // Each time the sheet opens, start from the photo's current settings.
   useEffect(() => {
@@ -55,106 +56,152 @@ export function PhotoSettingsSheet({ visible, initial, onClose, onSave }: Props)
   const set = (key: keyof Draft) => (value: string) => setD((prev) => ({ ...prev, [key]: value }));
 
   // A field is invalid only if something was typed that can't be read.
-  const isoBad = d.iso.trim() !== '' && readNumber(d.iso, 1, 409600) == null;
+  const isoBad = d.iso.trim() !== '' && parseSettingNumber(d.iso, 1, 409600) == null;
   const shutterBad = d.shutter.trim() !== '' && parseShutter(d.shutter) == null;
-  const apertureBad = d.aperture.trim() !== '' && readNumber(d.aperture, 0.5, 64) == null;
-  const focalBad = d.focal.trim() !== '' && readNumber(d.focal, 1, 2000) == null;
+  const apertureBad = d.aperture.trim() !== '' && parseSettingNumber(d.aperture, 0.5, 64) == null;
+  const focalBad = d.focal.trim() !== '' && parseSettingNumber(d.focal, 1, 2000) == null;
+  const isEmpty = sameDraft(d, toDraft(null));
 
   function save() {
     if (isoBad || shutterBad || apertureBad || focalBad) { setShowErrors(true); return; }
-    const iso = readNumber(d.iso, 1, 409600);
+    const iso = parseSettingNumber(d.iso, 1, 409600);
     onSave({
       iso: iso != null ? Math.round(iso) : null,
       shutter: parseShutter(d.shutter),
-      aperture: readNumber(d.aperture, 0.5, 64),
-      focalMm: readNumber(d.focal, 1, 2000),
-      camera: d.camera.trim().slice(0, 60) || null,
-      lens: d.lens.trim().slice(0, 80) || null,
-      whiteBalance: d.wb.trim().slice(0, 30) || null,
+      aperture: parseSettingNumber(d.aperture, 0.5, 64),
+      focalMm: parseSettingNumber(d.focal, 1, 2000),
+      camera: d.camera.trim() || null,
+      lens: d.lens.trim() || null,
+      whiteBalance: d.wb.trim() || null,
     });
   }
 
-  const field = (label: string, key: keyof Draft, placeholder: string, bad: boolean, hint: string, numeric = false) => (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}{showErrors && bad ? <Text style={styles.error}>{`  ${hint}`}</Text> : null}</Text>
-      <TextInput
-        style={[styles.input, showErrors && bad && styles.inputBad]}
-        value={d[key]}
-        onChangeText={set(key)}
-        placeholder={placeholder}
-        placeholderTextColor={theme.color.muted}
-        keyboardType={numeric ? 'decimal-pad' : 'default'}
-        autoCapitalize={numeric ? 'none' : 'words'}
-        accessibilityLabel={label}
-      />
-    </View>
-  );
+  // Backdrop tap and Android back: don't silently lose typed changes.
+  function requestClose() {
+    if (sameDraft(d, start)) { onClose(); return; }
+    Alert.alert('Discard these settings?', 'Your changes to this photo\'s settings will be lost.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onClose },
+    ]);
+  }
+
+  const field = (opts: {
+    label: string; key: keyof Draft; placeholder: string; bad?: boolean; error?: string;
+    keyboard?: 'number-pad' | 'decimal-pad' | 'default'; maxLength: number; mono?: boolean;
+  }) => {
+    const invalid = showErrors && !!opts.bad;
+    return (
+      <View style={styles.field}>
+        <Text style={styles.label}>{opts.label}</Text>
+        <TextInput
+          style={[styles.input, opts.mono === false && styles.inputText, invalid && styles.inputBad]}
+          value={d[opts.key]}
+          onChangeText={set(opts.key)}
+          placeholder={opts.placeholder}
+          placeholderTextColor={theme.color.muted}
+          keyboardType={opts.keyboard ?? 'default'}
+          autoCapitalize={opts.keyboard && opts.keyboard !== 'default' ? 'none' : 'words'}
+          maxLength={opts.maxLength}
+          returnKeyType="done"
+          accessibilityLabel={invalid ? `${opts.label}, ${opts.error}` : opts.label}
+        />
+        {invalid ? <Text style={styles.error} accessibilityLiveRegion="polite">{opts.error}</Text> : null}
+      </View>
+    );
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handle} />
-          <Text style={styles.heading}>Camera settings</Text>
-          <Text style={styles.sub}>Filled from the photo where it had them. All optional.</Text>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-            <View style={styles.pair}>
-              {field('ISO', 'iso', '100', isoBad, '1–409600', true)}
-              {field('Shutter', 'shutter', '1/250', shutterBad, 'e.g. 1/250 or 2')}
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={requestClose} statusBarTranslucent>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <Pressable style={styles.backdrop} onPress={requestClose} accessibilityRole="button" accessibilityLabel="Close camera settings">
+          <Pressable
+            style={[styles.sheet, { paddingBottom: Math.max(24, insets.bottom + 16) }]}
+            onPress={(e) => e.stopPropagation()}
+            accessibilityViewIsModal
+          >
+            <View style={styles.handle} />
+            <Text style={styles.heading}>Camera settings</Text>
+            <Text style={styles.sub}>Filled from the photo where it had them. All optional.</Text>
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.body}>
+              <View style={styles.pair}>
+                {field({ label: 'ISO', key: 'iso', placeholder: '100', bad: isoBad, error: 'ISO 1–409600', keyboard: 'number-pad', maxLength: 6 })}
+                {field({ label: 'Shutter', key: 'shutter', placeholder: '1/250', bad: shutterBad, error: 'e.g. 1/250 or 2', maxLength: 12 })}
+              </View>
+              <View style={styles.pair}>
+                {field({ label: 'Aperture (f/)', key: 'aperture', placeholder: '8', bad: apertureBad, error: 'f/0.5–64', keyboard: 'decimal-pad', maxLength: 5 })}
+                {field({ label: 'Focal length (mm)', key: 'focal', placeholder: '24', bad: focalBad, error: '1–2000 mm', keyboard: 'decimal-pad', maxLength: 6 })}
+              </View>
+              {field({ label: 'Camera', key: 'camera', placeholder: 'e.g. Sony A7 III', maxLength: 60, mono: false })}
+              {field({ label: 'Lens', key: 'lens', placeholder: 'e.g. FE 24-70mm f/2.8', maxLength: 80, mono: false })}
+              <Text style={[styles.label, styles.wbLabel]}>White balance</Text>
+              <View style={styles.chips}>
+                {WB_PRESETS.map((wb) => {
+                  const selected = d.wb.trim().toLowerCase() === wb.toLowerCase();
+                  return (
+                    <Pressable
+                      key={wb}
+                      onPress={() => set('wb')(selected ? '' : wb)}
+                      style={[styles.chip, selected && styles.chipSelected]}
+                      hitSlop={{ top: 4, bottom: 4 }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`White balance ${wb}`}
+                    >
+                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{wb}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <TextInput
+                style={[styles.input, styles.inputText, styles.wbInput]}
+                value={d.wb}
+                onChangeText={set('wb')}
+                placeholder="Or type it, e.g. 5200K"
+                placeholderTextColor={theme.color.muted}
+                maxLength={30}
+                returnKeyType="done"
+                accessibilityLabel="White balance, custom value"
+              />
+            </ScrollView>
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => setD(toDraft(null))}
+                disabled={isEmpty}
+                style={[styles.secondaryBtn, isEmpty && styles.btnDisabled]}
+                accessibilityRole="button"
+                accessibilityLabel="Clear all settings"
+                accessibilityState={{ disabled: isEmpty }}
+              >
+                <Text style={styles.secondaryText}>Clear all</Text>
+              </Pressable>
+              <Pressable onPress={save} style={styles.primaryBtn} accessibilityRole="button">
+                <Text style={styles.primaryText}>Done</Text>
+              </Pressable>
             </View>
-            <View style={styles.pair}>
-              {field('Aperture (f/)', 'aperture', '8', apertureBad, '0.5–64', true)}
-              {field('Focal length (mm)', 'focal', '24', focalBad, '1–2000', true)}
-            </View>
-            {field('Camera', 'camera', 'e.g. Sony A7 III', false, '')}
-            {field('Lens', 'lens', 'e.g. FE 24-70mm f/2.8', false, '')}
-            <Text style={styles.label}>White balance</Text>
-            <View style={styles.chips}>
-              {WB_PRESETS.map((wb) => {
-                const selected = d.wb.toLowerCase() === wb.toLowerCase();
-                return (
-                  <Pressable key={wb} onPress={() => set('wb')(selected ? '' : wb)} style={[styles.chip, selected && styles.chipSelected]} accessibilityRole="button" accessibilityState={{ selected }}>
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{wb}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <TextInput
-              style={[styles.input, styles.wbInput]}
-              value={d.wb}
-              onChangeText={set('wb')}
-              placeholder="Or type it, e.g. 5200K"
-              placeholderTextColor={theme.color.muted}
-              accessibilityLabel="White balance"
-            />
-          </ScrollView>
-          <View style={styles.actions}>
-            <Pressable onPress={() => setD(toDraft(null))} style={styles.secondaryBtn} accessibilityRole="button">
-              <Text style={styles.secondaryText}>Clear</Text>
-            </Pressable>
-            <Pressable onPress={save} style={styles.primaryBtn} accessibilityRole="button">
-              <Text style={styles.primaryText}>Done</Text>
-            </Pressable>
-          </View>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: theme.color.photoScrim, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '88%', backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: theme.color.surface2, marginBottom: 12 },
+  sheet: { maxHeight: '88%', backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, paddingHorizontal: 20, paddingTop: 12 },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: theme.radius.sm, backgroundColor: theme.color.surface2, marginBottom: 12 },
   heading: { fontFamily: theme.font.display, fontSize: 18, color: theme.color.cream },
-  sub: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 4 },
+  sub: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, marginTop: 4 },
   body: { paddingTop: 8, paddingBottom: 12 },
   pair: { flexDirection: 'row', gap: 12 },
   field: { flex: 1, marginTop: 12 },
-  label: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.muted, marginBottom: 8, marginTop: 4 },
-  error: { color: theme.color.ember, fontFamily: theme.font.bodyRegular },
+  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.cream, marginBottom: 8 },
+  wbLabel: { marginTop: 16 },
+  // Settings are data (IBM Plex Mono); camera/lens/white-balance names are text.
   input: { minHeight: 44, backgroundColor: theme.color.dusk, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: theme.color.surface2, paddingHorizontal: 12, color: theme.color.cream, fontFamily: theme.font.mono, fontSize: 14 },
+  inputText: { fontFamily: theme.font.bodyRegular },
   inputBad: { borderColor: theme.color.ember },
+  error: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.ember, marginTop: 4 },
   wbInput: { marginTop: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.color.surface2 },
@@ -163,6 +210,7 @@ const styles = StyleSheet.create({
   chipTextSelected: { fontFamily: theme.font.body, color: theme.color.dusk },
   actions: { flexDirection: 'row', gap: 12, marginTop: 8 },
   secondaryBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.color.surface2 },
+  btnDisabled: { opacity: 0.5 },
   secondaryText: { fontFamily: theme.font.body, fontSize: 14, color: theme.color.cream },
   primaryBtn: { flex: 2, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.color.gold },
   primaryText: { fontFamily: theme.font.body, fontSize: 14, color: theme.color.dusk },
