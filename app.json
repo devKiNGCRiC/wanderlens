@@ -21,7 +21,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
-      "package": "com.devkingcricprojects.Wanderlens"
+      "package": "com.devkingcricprojects.wanderlens"
     },
     "web": {
       "output": "static",

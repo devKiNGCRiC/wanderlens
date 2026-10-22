@@ -62,8 +62,12 @@ import { IBMPlexMono_400Regular, IBMPlexMono_500Medium } from '@expo-google-font
 Sentry.init({
   dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
   enabled: !__DEV__,
-  sendDefaultPii: true,
-  tracesSampleRate: 1.0,
+  // No personal data with crash reports: no IP address, no user identity.
+  // A crash reporter doesn't need them, and the privacy policy says so.
+  sendDefaultPii: false,
+  // Performance traces for 1 in 5 sessions: enough to spot slow screens
+  // while staying inside Sentry's free quota.
+  tracesSampleRate: 0.2,
 });
 
 /**
