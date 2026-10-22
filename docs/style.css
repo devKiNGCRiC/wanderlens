@@ -1,0 +1,29 @@
+/* Wanderlens public pages: the app's golden-hour / blue-hour look, kept readable. */
+:root {
+  --dusk: #14171F;
+  --surface: #1D2230;
+  --gold: #E8A64C;
+  --cream: #F6F1E7;
+  --muted: #9AA0B4;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--dusk);
+  color: var(--cream);
+  font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 720px; margin: 0 auto; padding: 48px 16px 72px; }
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 2.2rem; line-height: 1.2; margin: 4px 0 8px; }
+h2 { font-size: 1.15rem; margin: 2.2em 0 0.6em; color: var(--gold); }
+h3 { font-size: 1rem; margin: 1.4em 0 0.4em; }
+p, li { color: var(--cream); }
+ul, ol { padding-left: 1.3em; }
+li { margin: 0.35em 0; }
+a { color: var(--gold); }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.75rem; color: var(--gold); margin: 0; }
+.eyebrow a { text-decoration: none; }
+.meta { color: var(--muted); font-size: 0.9rem; }
+.lead { font-size: 1.1rem; }
+.links { margin-top: 2em; padding: 16px; background: var(--surface); border-radius: 14px; }
