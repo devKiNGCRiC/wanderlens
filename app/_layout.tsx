@@ -140,6 +140,7 @@ function RootNavigator() {
         <Stack.Screen name="note-editor" options={{ presentation: 'modal', title: 'Note' }} />
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal', title: 'Edit profile' }} />
         <Stack.Screen name="about" options={{ presentation: 'modal', title: 'About' }} />
+        <Stack.Screen name="settings" options={{ presentation: 'modal', title: 'Settings' }} />
         <Stack.Screen name="photo-studio" options={{ presentation: 'modal', title: 'Photo Styles' }} />
         <Stack.Screen name="trail-generator" options={{ presentation: 'modal', title: 'AI Trail' }} />
         <Stack.Screen name="new-message" options={{ presentation: 'modal', title: 'New message' }} />

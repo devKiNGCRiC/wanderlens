@@ -1,24 +1,24 @@
 /**
  * Route: /profile, the Profile tab: the signed-in user's own profile.
  *
- * Purpose: shows the user's banner, avatar, name, bio, tags, genres and a
- * 3-column polaroid grid of the spots they have posted ("Captures"). Offers
- * Edit / Share / Saved buttons and a menu with Photo styles, Notes, the app
- * tour, About, Sign out and Delete account. Reachable under guard 2 in
- * app/_layout.tsx. Other people's profiles are shown by app/user/[id].tsx.
+ * Purpose: shows the user's banner, avatar, name, bio, tags, genres, a stats
+ * row (Captures · Connections · Countries) and a 3-column polaroid grid of
+ * the spots they have posted ("Captures", captioned with each spot's title).
+ * Offers Edit / Share / Saved buttons and a menu with Photo styles, Notes,
+ * the app tour and Settings. Sign out and Delete account live in Settings
+ * (app/settings.tsx), away from everyday actions. Reachable under guard 2
+ * in app/_layout.tsx. Other people's profiles are shown by app/user/[id].tsx.
  *
  * How it works:
  * - Profile fields come from AuthProvider (useAuth), not a fetch here; the
  *   edit-profile screen refreshes that context after saving.
- * - The user's own spots are read from the `spots` table on every focus.
+ * - The user's own spots and their accepted-connection count are read on
+ *   every focus (and on pull-to-refresh), in parallel. Countries are the
+ *   distinct place_country values of those spots.
  * - Tapping a type/style/genre/place tag opens TagInfoModal explaining it.
- * - Sign out calls AuthProvider.signOut; the auth guards in app/_layout.tsx
- *   then send the user back to the (auth) screens automatically.
- * - Delete account calls the `delete-account` Supabase Edge Function (server
- *   code), then signs out.
  */
 import { useState, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, FlatList, Alert, RefreshControl } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -39,11 +39,10 @@ import { TripStatusLine } from '@/components/TripStatusLine';
 import { Button } from '@/components/Button';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
-import { useToast } from '@/context/ToastProvider';
 
 /** One of the user's own spots, as selected from the `spots` table for the grid. */
 // spot_photos is PostgREST's embedded count: one `{ count }` element (0 for spots posted before multi-photo).
-type MySpot = { id: string; title: string; photo_url: string | null; genre: string | null; spot_photos: { count: number }[] };
+type MySpot = { id: string; title: string; photo_url: string | null; genre: string | null; place_country: string | null; spot_photos: { count: number }[] };
 
 /**
  * Turns the profile's user_type value into a display label, or null when
@@ -59,7 +58,7 @@ function formatUserType(type: string | null) {
 /** Profile tab screen component (default export = the route). */
 export default function ProfileScreen() {
   const router = useRouter();
-  const { session, profile, signOut } = useAuth();
+  const { session, profile } = useAuth();
   const insets = useSafeAreaInsets();
   // Lets the "App tour" menu item replay the first-run tour.
   const { startTour } = useTour();
@@ -74,18 +73,29 @@ export default function ProfileScreen() {
   const [menuVisible, setMenuVisible] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const toast = useToast();
+  // Accepted connections, for the stats row (null until loaded).
+  const [connectionCount, setConnectionCount] = useState<number | null>(null);
 
   // Load the user's own spots, newest first. Runs on every focus, so a newly
   // added or deleted spot is reflected after returning here, and on pull-to-refresh.
   const loadSpots = useCallback(async () => {
     if (!session) return;
-    const { data, error } = await supabase
-      .from('spots')
-      .select('id, title, photo_url, genre, spot_photos(count)')
-      .eq('created_by', session.user.id)
-      .order('created_at', { ascending: false });
+    const me = session.user.id;
+    const [{ data, error }, { count }] = await Promise.all([
+      supabase
+        .from('spots')
+        .select('id, title, photo_url, genre, place_country, spot_photos(count)')
+        .eq('created_by', me)
+        .order('created_at', { ascending: false }),
+      // head: true returns only the count, no rows.
+      supabase
+        .from('connections')
+        .select('id', { count: 'exact', head: true })
+        .or(`requester_id.eq.${me},recipient_id.eq.${me}`)
+        .eq('status', 'accepted'),
+    ]);
     if (!error && data) setMySpots(data as MySpot[]);
+    if (count != null) setConnectionCount(count);
     setLoadError(!!error);
     setLoading(false);
   }, [session]);
@@ -98,41 +108,9 @@ export default function ProfileScreen() {
     setRefreshing(false);
   }
 
-  /** Confirms, then signs out. The auth guards handle the redirect. */
-  function handleSignOut() {
-    Alert.alert('Sign out?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: signOut },
-    ]);
-  }
+  // Distinct countries across your spots (spots posted before place details existed have none).
+  const countryCount = new Set(mySpots.map((s) => s.place_country?.trim().toLowerCase()).filter(Boolean)).size;
 
-  /**
-   * Confirms, then asks the `delete-account` Edge Function to delete the
-   * account server-side. Only signs out if that call succeeds; otherwise a
-   * generic retry message is shown instead of the raw error.
-   */
-  function handleDeleteAccount() {
-    Alert.alert(
-      'Delete your account?',
-      'This permanently removes your profile, messages, connections, and saved items. Spots you added stay on the map, credited to "Deleted user." This can\'t be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete account', style: 'destructive', onPress: async () => {
-            const { error } = await supabase.functions.invoke('delete-account');
-            if (error) {
-              toast.error("Couldn't delete your account. Check your connection and try again.");
-              return;
-            }
-            await signOut();
-          },
-        },
-      ],
-    );
-  }
-
-  // Derived display values: avatar fallback letter, user-type label, and
-  // the ISO country code (looked up by country name) for the flag emoji.
   const initial = profile?.full_name?.charAt(0)?.toUpperCase() || '?';
   const typeLabel = formatUserType(profile?.user_type ?? null);
   const countryCode = COUNTRIES.find((c) => c.name === profile?.country)?.code;
@@ -217,6 +195,19 @@ export default function ProfileScreen() {
                   </View>
                 )}
 
+                {/* Stats: what you've shot, who you've met, where you've been. */}
+                <View style={styles.stats}>
+                  <Stat value={mySpots.length} label="Captures" />
+                  <View style={styles.statDivider} />
+                  <Stat
+                    value={connectionCount}
+                    label="Connections"
+                    onPress={() => router.push({ pathname: '/connect', params: { segment: 'Connections' } })}
+                  />
+                  <View style={styles.statDivider} />
+                  <Stat value={countryCount} label={countryCount === 1 ? 'Country' : 'Countries'} />
+                </View>
+
                 {/* Edit profile, share (QR modal), and saved spots */}
                 <View style={styles.actionsRow}>
                   <Button label="Edit" icon="create-outline" variant="secondary" size="sm" haptic={false} style={styles.actionBtn} onPress={() => router.push('/edit-profile')} accessibilityLabel="Edit profile" />
@@ -255,7 +246,7 @@ export default function ProfileScreen() {
           //   );
           // }}
           renderItem={({ item, index }) => (
-            <PolaroidGridItem photoUrl={item.photo_url} caption={item.genre} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id } })} />
+            <PolaroidGridItem photoUrl={item.photo_url} caption={item.title} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id } })} />
           )}
           ListEmptyComponent={
             loading ? null : loadError ? (
@@ -281,9 +272,7 @@ export default function ProfileScreen() {
             { key: 'styles', label: 'Photo styles', icon: 'color-wand-outline', onPress: () => router.push('/photo-studio') },
             { key: 'notes', label: 'Notes', icon: 'document-text-outline', onPress: () => router.push('/notes') },
             { key: 'tour', label: 'App tour', icon: 'compass-outline', onPress: () => setTimeout(startTour, 350) },
-            { key: 'about', label: 'About Wanderlens', icon: 'information-circle-outline', onPress: () => router.push('/about') },
-            { key: 'signout', label: 'Sign out', icon: 'log-out-outline', destructive: true, onPress: handleSignOut },
-            { key: 'delete', label: 'Delete account', icon: 'trash-outline', destructive: true, onPress: handleDeleteAccount },
+            { key: 'settings', label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') },
           ]}
         />
       </ScreenBackground>
@@ -292,7 +281,39 @@ export default function ProfileScreen() {
 }
 
 // Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
+/** One number in the stats row; optionally tappable. A null value shows a dash while loading. */
+function Stat({ value, label, onPress }: { value: number | null; label: string; onPress?: () => void }) {
+  const body = (
+    <>
+      <Text style={styles.statValue}>{value ?? '–'}</Text>
+      <Text style={styles.statLabel}>{label.toUpperCase()}</Text>
+    </>
+  );
+  if (!onPress) {
+    return <View style={styles.stat} accessible accessibilityLabel={`${value ?? 0} ${label}`}>{body}</View>;
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.stat, pressed && styles.statPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${value ?? 0} ${label}. Open`}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  stats: {
+    flexDirection: 'row', alignItems: 'center', marginTop: theme.space[5], paddingVertical: theme.space[3],
+    borderRadius: theme.radius.md, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2,
+  },
+  stat: { flex: 1, alignItems: 'center', minHeight: theme.touch, justifyContent: 'center' },
+  statPressed: { opacity: 0.7 },
+  statValue: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream },
+  statLabel: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1, color: theme.color.muted, marginTop: 2 },
+  statDivider: { width: 1, height: 28, backgroundColor: theme.color.surface2 },
   // Banner and menu button
   root: { flex: 1, },
   banner: { height: 160, backgroundColor: theme.color.surface },
