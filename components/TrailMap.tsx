@@ -63,24 +63,28 @@ export function TrailMap({ stops, from, height = 240 }: Props) {
       <Map style={styles.map} mapStyle={OPENFREEMAP_STYLE} logo={false} compass={false}>
         <Camera initialViewState={{ bounds, padding: { top: 40, right: 40, bottom: 40, left: 40 } }} />
         <GeoJSONSource id="trail" data={geojson}>
-          {/* A wide, faint underlay gives the route a soft golden glow. */}
+          {/* Layers use the MapLibre style-spec `paint` / `layout` props (the
+              older camelCase `style` prop is deprecated and goes in v12).
+              A wide, faint underlay gives the route a soft golden glow. */}
           <Layer
             id="trail-glow"
             type="line"
             filter={['==', ['get', 'kind'], 'route']}
-            style={{ lineColor: theme.color.gold, lineWidth: 9, lineOpacity: 0.18, lineCap: 'round', lineJoin: 'round' }}
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': theme.color.gold, 'line-width': 9, 'line-opacity': 0.18 }}
           />
           <Layer
             id="trail-route"
             type="line"
             filter={['==', ['get', 'kind'], 'route']}
-            style={{ lineColor: theme.color.gold, lineWidth: 3, lineCap: 'round', lineJoin: 'round' }}
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': theme.color.gold, 'line-width': 3 }}
           />
           <Layer
             id="trail-approach"
             type="line"
             filter={['==', ['get', 'kind'], 'approach']}
-            style={{ lineColor: theme.color.cream, lineWidth: 2, lineOpacity: 0.7, lineDasharray: [1.5, 2] }}
+            paint={{ 'line-color': theme.color.cream, 'line-width': 2, 'line-opacity': 0.7, 'line-dasharray': [1.5, 2] }}
           />
         </GeoJSONSource>
 
