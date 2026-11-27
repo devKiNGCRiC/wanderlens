@@ -14,7 +14,7 @@ export type TripStatus = { kind: TripKind; text: string };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Destinations are stored trimmed and lower case; show them as "Tawang, Sela Pass". */
-function placeList(destinations: string[]): string {
+export function placeList(destinations: string[]): string {
   // Split on spaces rather than regex \b, which only knows ASCII letters and
   // would capitalise "ñuble" as "ñUble".
   return destinations

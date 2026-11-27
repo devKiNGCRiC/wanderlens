@@ -46,6 +46,9 @@ import { ShareProfileModal } from '@/components/ShareProfileModal';
 import { useToast } from '@/context/ToastProvider';
 import { friendlyError } from '@/lib/friendlyError';
 import { haptics } from '@/lib/haptics';
+import { matchReasons, tripOverlap } from '@/lib/matchReasons';
+import { formatDateRange, placeList } from '@/lib/tripStatus';
+import { useOpenChat } from '@/hooks/useConnection';
 
 // Segment tabs, in display order. `as const` makes each name a literal type,
 // so `Segment` below is the union 'Discover' | 'Trip' | 'Requests' | 'Connections'.
@@ -66,9 +69,15 @@ type Person = {
   user_type: string | null; photography_genres: string[] | null; home_city: string | null;
   connection_status: string; is_requester: boolean; connection_id: string | null;
   latest_photo_url: string | null; latest_spot_id: string | null;
+  // Present on Trip rows (read straight from profiles); discover_people may not return them.
+  place_interests?: string[] | null;
+  trip_destinations?: string[] | null; trip_start_date?: string | null; trip_end_date?: string | null;
 };
 /** A profile embedded in a connections query (null if the join found nothing). */
-type PersonRef = { id: string; username: string | null; full_name: string | null; avatar_url: string | null } | null;
+type PersonRef = {
+  id: string; username: string | null; full_name: string | null; avatar_url: string | null;
+  trip_destinations?: string[] | null; trip_start_date?: string | null; trip_end_date?: string | null;
+} | null;
 /**
  * One row of the `connections` table with the requester's (and, for the
  * Connections list, the recipient's) profile joined in.
@@ -86,6 +95,7 @@ export default function ConnectScreen() {
   const { session, profile } = useAuth();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { openChat, opening } = useOpenChat();
   const { segment: paramSegment } = useLocalSearchParams<{ segment?: string }>();
   const [segment, setSegment] = useState<Segment>('Discover');
 
@@ -156,7 +166,7 @@ export default function ConnectScreen() {
     // The viewer and deleted accounts are excluded.
     const { data } = await supabase
       .from('profiles')
-      .select('id, username, full_name, avatar_url, user_type, photography_genres, home_city')
+      .select('id, username, full_name, avatar_url, user_type, photography_genres, home_city, place_interests, trip_destinations, trip_start_date, trip_end_date')
       .overlaps('trip_destinations', profile.trip_destinations)
       .lte('trip_start_date', profile.trip_end_date)
       .gte('trip_end_date', profile.trip_start_date)
@@ -208,7 +218,7 @@ export default function ConnectScreen() {
     if (!session) return;
     const { data } = await supabase
       .from('connections')
-      .select('id, requester_id, recipient_id, requester:requester_id(id, username, full_name, avatar_url), recipient:recipient_id(id, username, full_name, avatar_url)')
+      .select('id, requester_id, recipient_id, requester:requester_id(id, username, full_name, avatar_url, trip_destinations, trip_start_date, trip_end_date), recipient:recipient_id(id, username, full_name, avatar_url, trip_destinations, trip_start_date, trip_end_date)')
       .or(`requester_id.eq.${session.user.id},recipient_id.eq.${session.user.id}`)
       .eq('status', 'accepted');
     setConnections((data as any) ?? []);
@@ -357,6 +367,21 @@ export default function ConnectScreen() {
           ) : null}
         </View>
 
+        {/* Why this person: overlapping trip, shared genres, same city. */}
+        {(() => {
+          const reasons = matchReasons(profile, item, 2);
+          return reasons.length > 0 ? (
+            <View style={styles.reasons}>
+              {reasons.map((r) => (
+                <View key={r.kind} style={styles.reason}>
+                  <Ionicons name={r.kind === 'trip' ? 'airplane-outline' : r.kind === 'city' ? 'home-outline' : 'sparkles-outline'} size={12} color={theme.color.gold} />
+                  <Text style={styles.reasonText} numberOfLines={1}>{r.text}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null;
+        })()}
+
         {item.connection_status === 'none' && (
           <Button label="Connect" icon="person-add-outline" size="sm" style={styles.cardAction} loading={busyId === item.id} onPress={() => sendRequest(item)} accessibilityLabel={`Connect with ${name}`} />
         )}
@@ -484,6 +509,8 @@ export default function ConnectScreen() {
             const other = item.requester_id === session?.user.id ? item.recipient : item.requester;
             if (!other) return null;
             const name = handleOf(other);
+            // Both traveling to the same place at the same time? Say so.
+            const overlap = profile ? tripOverlap(profile, other) : null;
             return (
               <View style={styles.personCard}>
                 <View style={styles.cardTopRow}>
@@ -494,8 +521,17 @@ export default function ConnectScreen() {
                     accessibilityLabel={`${name}. Open profile`}
                   >
                     <Avatar uri={other.avatar_url} label={name} size={42} ring />
-                    <Text style={[styles.personName, styles.flex]} numberOfLines={1}>{name}</Text>
+                    <View style={styles.flex}>
+                      <Text style={styles.personName} numberOfLines={1}>{name}</Text>
+                      {overlap && (
+                        <View style={styles.cityRow}>
+                          <Ionicons name="airplane-outline" size={12} color={theme.color.gold} />
+                          <Text style={styles.overlapText} numberOfLines={1}>Also in {placeList(overlap.places)} · {formatDateRange(overlap.start, overlap.end)}</Text>
+                        </View>
+                      )}
+                    </View>
                   </Pressable>
+                  <IconButton icon="chatbubble-outline" variant="outline" iconSize={18} disabled={opening} onPress={() => openChat(other.id)} accessibilityLabel={`Message ${name}`} />
                   <IconButton icon="person-remove-outline" variant="outline" color={theme.color.ember} iconSize={18} onPress={() => removeConnection(item.id, name)} accessibilityLabel={`Remove ${name} from your connections`} />
                 </View>
               </View>
@@ -537,5 +573,9 @@ const styles = StyleSheet.create({
   cardAction: { marginTop: theme.space[3] },
   connectedPill: { marginTop: theme.space[3], minHeight: theme.touch, flexDirection: 'row', gap: 5, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   connectedText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
+  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2], marginTop: theme.space[3] },
+  reason: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: theme.space[3], paddingVertical: 5, borderRadius: theme.radius.pill, backgroundColor: theme.color.goldBadgeTint, maxWidth: '100%' },
+  reasonText: { flexShrink: 1, fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold },
+  overlapText: { flexShrink: 1, fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold },
   respondRow: { flexDirection: 'row', gap: theme.space[2], marginTop: theme.space[3] },
 });
