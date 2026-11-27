@@ -3,9 +3,12 @@
  *
  * Purpose: shows community spots in the visible map area as photo pins on a
  * MapLibre map (pillar 1 of the app's thesis: real photographers' spots).
- * Tapping a pin opens a card with the photo, genre and timing details, a link
- * to /spot/[id], and a delete button for the spot's creator. Two FABs open
- * the AI trail generator and the add-spot modal. Reachable under guard 2 in
+ * Tapping a pin opens a card docked at the bottom with the photo (a group of
+ * posts swipes sideways), genre and timing details, and "Open spot". Genre
+ * chips filter the pins, a locate-me button recenters on the user, and two
+ * floating buttons open the AI trail generator and the shared Capture sheet
+ * (same button as the Feed). Deleting a spot lives only on Spot detail, next
+ * to Edit, not on this quick preview. Reachable under guard 2 in
  * app/_layout.tsx.
  *
  * How it works:
@@ -23,8 +26,8 @@
  *   map") centre the camera on a specific point at zoom 14. On first mount
  *   that is the Camera's initialViewState; when the tab is already mounted
  *   the camera flies there.
- * - Deleting a spot writes to the `spots` table directly; RLS on the
- *   database decides whether the delete is actually allowed.
+ * - The genre filter is applied on the client to the spots already loaded
+ *   for the visible area, then clustered; tapping the map closes the card.
  *
  * Why MapLibre + OpenFreeMap: react-native-maps needs a Google Maps API key
  * and billing account even for non-Google tiles; OpenFreeMap tiles are free
@@ -35,27 +38,29 @@
  * key trick below is how a pin is made tappable again after closing the card.
  */
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { View, StyleSheet, Text, Pressable, ActivityIndicator, Alert, Image, Linking, type NativeSyntheticEvent } from 'react-native';
-import { Map, Camera, ViewAnnotation, type CameraRef, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
+import { View, StyleSheet, Text, Pressable, ActivityIndicator, Image, Linking, ScrollView, FlatList, type NativeSyntheticEvent } from 'react-native';
+import { Map, Camera, UserLocation, ViewAnnotation, type CameraRef, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '@/context/AuthProvider';
 import { ImageViewer } from '@/components/ImageViewer';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { useTourTarget } from '@/hooks/useTourTarget';
 import { clusterSpots, haversineMeters } from '@/lib/clusterSpots';
-import { fetchSpotStoragePaths, removeSpotFiles } from '@/lib/spotPhotos';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { useToast } from '@/context/ToastProvider';
-import { friendlyError } from '@/lib/friendlyError';
+import { Button } from '@/components/Button';
+import { CaptureButton } from '@/components/CaptureButton';
+import { Chip } from '@/components/Chip';
 import { haptics } from '@/lib/haptics';
 
 // Free vector map style from OpenFreeMap ("liberty" theme); no API key needed.
-const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+import { OPENFREEMAP_STYLE } from '@/constants/map';
 
 // Bounds for the spot query radius. The minimum keeps a zoomed-in view from
 // asking for a tiny circle; the maximum caps how much a zoomed-out view
@@ -79,7 +84,7 @@ export default function MapScreen() {
   // Optional deep-link params to centre the map on a given point. Route
   // params always arrive as strings, so they are converted with Number() below.
   const params = useLocalSearchParams<{ focusLat?: string; focusLng?: string }>();
-  const { session } = useAuth();
+  const insets = useSafeAreaInsets();
   const { refresh, permissionDenied } = useUserLocation();
   const toast = useToast();
   // Ref the first-run tour uses to spotlight the AI trail FAB.
@@ -106,10 +111,19 @@ export default function MapScreen() {
   // Increments per request so a slow, older response can't overwrite the
   // spots of the area the user has since moved to.
   const requestIdRef = useRef(0);
+  // Genre chip filter (null = all). Applied on the client to the loaded spots.
+  const [genre, setGenre] = useState<string | null>(null);
+  // The spot card's photo pager: its measured width and a ref for jumping to a post.
+  const [pagerWidth, setPagerWidth] = useState(0);
+  const pagerRef = useRef<FlatList<Spot>>(null);
 
   // Group nearby spots into pins. useMemo re-runs the clustering only when
   // `spots` changes, not on every render (e.g. when paging the card).
-  const clusters = useMemo(() => clusterSpots(spots), [spots]);
+  const visibleSpots = useMemo(
+    () => (genre ? spots.filter((s) => s.genre?.toLowerCase() === genre.toLowerCase()) : spots),
+    [spots, genre],
+  );
+  const clusters = useMemo(() => clusterSpots(visibleSpots), [visibleSpots]);
 
   /**
    * Loads the spots for one area through the nearby_spots RPC and remembers
@@ -156,6 +170,21 @@ export default function MapScreen() {
 
   useFocusEffect(useCallback(() => { init(); }, [init]));
 
+  /** Genre chip tap: filter the pins and close any open card (it may now be hidden). */
+  function pickGenre(next: string | null) {
+    setGenre(next);
+    if (selectedCluster) closeCard();
+  }
+
+  /** Locate-me: get a fresh fix and fly the camera back to the user. */
+  async function recenter() {
+    haptics.tap();
+    const loc = await refresh();
+    if (!loc) { toast.error("Couldn't get your location. Check that location is on."); return; }
+    setCoords(loc);
+    cameraRef.current?.flyTo({ center: [loc.lng, loc.lat], zoom: 13 });
+  }
+
   /** "Try again" on the no-location state: spinner, then ask for a fix again. */
   function retryLocation() {
     setLoading(true);
@@ -181,33 +210,6 @@ export default function MapScreen() {
     setSelectedCluster(null);
     setFocusedIndex(0);
     setDeselectNonce((n) => n + 1);
-  }
-
-  /**
-   * Asks for confirmation, then deletes the spot from the `spots` table and
-   * (best-effort) its files from storage. The file paths are read first
-   * because the spot_photos rows cascade away with the spot.
-   * On success the spot is removed from local state and the card closes;
-   * on failure the error is shown in an Alert. Only offered to the creator
-   * in the UI; RLS enforces the real permission server-side.
-   */
-  async function handleDelete(spotId: string) {
-    Alert.alert('Delete this spot?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive',
-        onPress: async () => {
-          const paths = await fetchSpotStoragePaths(spotId);
-          const { error } = await supabase.from('spots').delete().eq('id', spotId);
-          if (error) toast.error(friendlyError(error, "Couldn't delete this spot. Try again."));
-          else {
-            haptics.warning();
-            removeSpotFiles(paths); setSpots((prev) => prev.filter((s) => s.id !== spotId)); closeCard();
-            toast.show('Spot deleted.');
-          }
-        },
-      },
-    ]);
   }
 
   // Loading and no-permission states replace the whole map.
@@ -240,14 +242,17 @@ export default function MapScreen() {
     : [coords.lng, coords.lat];
   // The single spot currently shown in the card, or null when no pin is open.
   const selected = selectedCluster ? selectedCluster[focusedIndex] : null;
+  const filteredOut = genre !== null && spots.length > 0 && visibleSpots.length === 0;
 
   return (
     <ScreenBackground>
     <View style={styles.container}>
-      <Map style={styles.map} mapStyle={OPENFREEMAP_STYLE} logo={false} onRegionDidChange={handleRegionDidChange}>
+      <Map style={styles.map} mapStyle={OPENFREEMAP_STYLE} logo={false} onRegionDidChange={handleRegionDidChange} onPress={() => { if (selectedCluster) closeCard(); }}>
         {/* initialViewState only applies when the camera first mounts; later
             moves go through cameraRef (see the focus-params effect). */}
         <Camera ref={cameraRef} initialViewState={{ center: focusCenter, zoom: params.focusLat ? 14 : 12 }} />
+        {/* The "you are here" dot. */}
+        <UserLocation animated accuracy />
         {/* One pin per cluster. The first spot in the group supplies the
             position and thumbnail; a badge shows the group size if > 1. */}
         {clusters.map((cluster) => {
@@ -257,7 +262,7 @@ export default function MapScreen() {
               key={`${primary.id}-${deselectNonce}`}
               id={`${primary.id}-${deselectNonce}`}
               lngLat={[primary.lng, primary.lat]}
-              onSelect={() => { setSelectedCluster(cluster); setFocusedIndex(0); }}
+              onSelect={() => { haptics.tap(); setSelectedCluster(cluster); setFocusedIndex(0); }}
             >
               <View style={styles.pin}>
                 {primary.photo_url ? (
@@ -274,155 +279,185 @@ export default function MapScreen() {
         })}
       </Map>
 
-      {/* Spot card for the tapped pin. For a cluster it adds a counter,
-          prev/next arrows (wrapping around with %) and a thumbnail strip. */}
-      {selected && (
-        <View style={styles.card}>
-<IconButton icon="close" variant="scrim" size={32} iconSize={16} onPress={closeCard} accessibilityLabel="Close spot preview" style={styles.cardClose} />
+      {/* Top overlay: genre chips over the map, and the locate-me button under them. */}
+      <View style={[styles.topOverlay, { top: insets.top + theme.space[2] }]} pointerEvents="box-none">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {MAP_GENRES.map((g) => (
+            <Chip
+              key={g}
+              label={g}
+              selected={g === 'All' ? genre === null : genre === g}
+              onPress={() => pickGenre(g === 'All' ? null : g)}
+              accessibilityLabel={g === 'All' ? 'Show all spots' : `Show only ${g} spots`}
+            />
+          ))}
+        </ScrollView>
+        <View style={styles.overlayRow} pointerEvents="box-none">
+          {filteredOut ? (
+            <View style={styles.filterNote}>
+              <Text style={styles.filterNoteText}>No {genre?.toLowerCase()} spots in this area. Zoom out or pick another genre.</Text>
+            </View>
+          ) : <View />}
+          <IconButton icon="locate" variant="surface" iconSize={20} onPress={recenter} accessibilityLabel="Center the map on my location" style={styles.locateBtn} />
+        </View>
+      </View>
 
-          {selectedCluster && selectedCluster.length > 1 && (
-            <Text style={styles.clusterCounter}>{focusedIndex + 1} of {selectedCluster.length} posts at this spot</Text>
-          )}
+      {/* Spot card for the tapped pin, docked at the bottom. A cluster's
+          photos swipe sideways; the thumbnails below jump to a post. */}
+      {selected && selectedCluster && (
+        <Animated.View entering={SlideInDown.duration(240)} exiting={SlideOutDown.duration(180)} style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.clusterCounter}>
+              {selectedCluster.length > 1 ? `${focusedIndex + 1} OF ${selectedCluster.length} POSTS HERE` : 'SPOT'}
+            </Text>
+            <IconButton icon="close" variant="plain" size={32} iconSize={18} color={theme.color.muted} onPress={closeCard} accessibilityLabel="Close spot preview" />
+          </View>
 
-          <View style={styles.imageWrap}>
-            {selected.photo_url && (
-              <Pressable onPress={() => setViewerVisible(true)} accessibilityRole="imagebutton" accessibilityLabel={`${selected.title}. View full screen`}>
-                <Image source={{ uri: selected.photo_url }} style={styles.cardImage} />
-              </Pressable>
-            )}
-            {selectedCluster && selectedCluster.length > 1 && (
-              <>
-                <IconButton
-                  icon="chevron-back" variant="scrim" size={32} iconSize={18}
-                  onPress={() => setFocusedIndex((i) => (i - 1 + selectedCluster.length) % selectedCluster.length)}
-                  accessibilityLabel="Previous post at this spot"
-                  style={[styles.navArrow, { left: 6 }]}
-                />
-                <IconButton
-                  icon="chevron-forward" variant="scrim" size={32} iconSize={18}
-                  onPress={() => setFocusedIndex((i) => (i + 1) % selectedCluster.length)}
-                  accessibilityLabel="Next post at this spot"
-                  style={[styles.navArrow, { right: 6 }]}
-                />
-              </>
+          <View style={styles.pager} onLayout={(e) => setPagerWidth(e.nativeEvent.layout.width)}>
+            {pagerWidth > 0 && (
+              <FlatList
+                ref={pagerRef}
+                data={selectedCluster}
+                keyExtractor={(s) => s.id}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                getItemLayout={(_, i) => ({ length: pagerWidth, offset: pagerWidth * i, index: i })}
+                onMomentumScrollEnd={(e) => setFocusedIndex(Math.round(e.nativeEvent.contentOffset.x / pagerWidth))}
+                renderItem={({ item }) => (
+                  <Pressable
+                    onPress={() => setViewerVisible(true)}
+                    disabled={!item.photo_url}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={`${item.title}. View full screen`}
+                  >
+                    {item.photo_url
+                      ? <Image source={{ uri: item.photo_url }} style={[styles.cardImage, { width: pagerWidth }]} />
+                      : <View style={[styles.cardImage, styles.cardImageFallback, { width: pagerWidth }]}><Ionicons name="camera-outline" size={22} color={theme.color.muted} /></View>}
+                  </Pressable>
+                )}
+              />
             )}
           </View>
 
-          {selectedCluster && selectedCluster.length > 1 && (
+          {selectedCluster.length > 1 && (
             <View style={styles.clusterStrip}>
               {selectedCluster.map((s, i) => (
-                <Pressable key={s.id} onPress={() => setFocusedIndex(i)} hitSlop={2} style={[styles.clusterThumbWrap, i === focusedIndex && styles.clusterThumbActive]} accessibilityRole="button" accessibilityState={{ selected: i === focusedIndex }} accessibilityLabel={`${s.title}, post ${i + 1} of ${selectedCluster.length}`}>
-                  {s.photo_url ? <Image source={{ uri: s.photo_url }} style={styles.clusterThumb} /> : <View style={[styles.clusterThumb, { backgroundColor: theme.color.surface2 }]} />}
+                <Pressable
+                  key={s.id}
+                  onPress={() => { setFocusedIndex(i); pagerRef.current?.scrollToIndex({ index: i, animated: true }); }}
+                  hitSlop={2}
+                  style={[styles.clusterThumbWrap, i === focusedIndex && styles.clusterThumbActive]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: i === focusedIndex }}
+                  accessibilityLabel={`${s.title}, post ${i + 1} of ${selectedCluster.length}`}
+                >
+                  {s.photo_url ? <Image source={{ uri: s.photo_url }} style={styles.clusterThumb} /> : <View style={[styles.clusterThumb, styles.cardImageFallback]} />}
                 </Pressable>
               ))}
             </View>
           )}
 
           {/* Spot details */}
-          <Text style={styles.cardTitle}>{selected.title}</Text>
+          <Text style={styles.cardTitle} numberOfLines={2}>{selected.title}</Text>
           {selected.location_label && (
             <View style={styles.cardLocationRow}>
               <Ionicons name="location-outline" size={13} color={theme.color.muted} />
               <Text style={styles.cardLocation} numberOfLines={1}>{selected.location_label}</Text>
             </View>
           )}
-          <View style={styles.cardMetaRow}>
-            {selected.genre && <Text style={styles.cardGenre}>{selected.genre}</Text>}
-            {selected.time_of_day && <Text style={styles.cardBestTime}>· {selected.time_of_day}</Text>}
-            {selected.best_time && <Text style={styles.cardBestTime}>· {selected.best_time}</Text>}
-          </View>
-          {selected.description && <Text style={styles.cardDescription} numberOfLines={3}>{selected.description}</Text>}
+          {!!(selected.genre || selected.time_of_day || selected.best_time) && (
+            <Text style={styles.cardMeta} numberOfLines={1}>
+              {[selected.genre, selected.time_of_day, selected.best_time].filter(Boolean).join(' · ')}
+            </Text>
+          )}
+          {selected.description && <Text style={styles.cardDescription} numberOfLines={2}>{selected.description}</Text>}
 
-          {/* Actions: full details for everyone, delete only for the creator */}
-          <View style={styles.cardActions}>
-            <Pressable
-              onPress={() => router.push({ pathname: '/spot/[id]', params: { id: selected.id } })}
-              style={({ pressed }) => [styles.cardLink, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${selected.title}`}
-            >
-              <Text style={styles.viewDetailsText}>View full details</Text>
-              <Ionicons name="arrow-forward" size={14} color={theme.color.gold} />
-            </Pressable>
-            {selected.created_by === session?.user.id && (
-              <Pressable
-                onPress={() => handleDelete(selected.id)}
-                style={({ pressed }) => [styles.cardLink, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel="Delete this spot"
-              >
-                <Text style={styles.deleteBtnText}>Delete spot</Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
+          <Button
+            label="Open spot"
+            icon="arrow-forward"
+            variant="secondary"
+            size="sm"
+            haptic={false}
+            style={styles.cardButton}
+            onPress={() => router.push({ pathname: '/spot/[id]', params: { id: selected.id } })}
+            accessibilityLabel={`Open ${selected.title}`}
+          />
+        </Animated.View>
       )}
 
       {/* Full-screen viewer for the card photo */}
       <ImageViewer visible={viewerVisible} uri={selected?.photo_url} onClose={() => setViewerVisible(false)} />
 
-      {/* FABs: AI trail generator (sparkles) above, add-spot (+) below */}
-<IconButton
-        ref={trailFabRef}
-        collapsable={false}
-        icon="sparkles"
-        variant="surface"
-        size={46}
-        iconSize={20}
-        onPress={() => router.push('/trail-generator')}
-        accessibilityLabel="Generate an AI photo trail"
-        style={styles.trailFab}
-      />
-      <IconButton
-        icon="add"
-        variant="fab"
-        iconSize={28}
-        haptic="tap"
-        onPress={() => router.push('/add-spot')}
-        accessibilityLabel="Add a spot"
-        style={styles.fab}
-      />
+      {/* Floating buttons, hidden while a spot card is open so they never
+          sit on top of it: AI trail (sparkles) above, Capture below — the
+          same Capture button, in the same corner, as on the Feed. */}
+      {!selected && (
+        <>
+          <IconButton
+            ref={trailFabRef}
+            collapsable={false}
+            icon="sparkles"
+            variant="surface"
+            size={46}
+            iconSize={20}
+            onPress={() => router.push('/trail-generator')}
+            accessibilityLabel="Generate an AI photo trail"
+            style={styles.trailFab}
+          />
+          <CaptureButton style={styles.fab} />
+        </>
+      )}
     </View>
     </ScreenBackground>
   );
 }
 
-// Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
+// Genre chips over the map; 'All' clears the filter.
+const MAP_GENRES = ['All', 'Street', 'Landscape', 'Portrait', 'Astro', 'Wildlife', 'Architecture', 'Travel'];
+
+// Styles use design tokens (colors, fonts, radii, spacing) from constants/theme.ts.
 const styles = StyleSheet.create({
   // Layout and loading / permission fallback
   container: { flex: 1 },
   map: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.space[6] },
   // Map pins and the cluster count badge
   pin: { width: 44, height: 44, borderRadius: theme.radius.pill, borderWidth: 3, borderColor: theme.color.gold, overflow: 'visible', backgroundColor: theme.color.surface, shadowColor: theme.color.shadow, shadowOpacity: 0.4, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
   pinImage: { width: '100%', height: '100%', borderRadius: theme.radius.pill },
   pinFallback: { width: '100%', height: '100%', borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   pinBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: theme.radius.pill, backgroundColor: theme.color.ember, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: theme.color.dusk },
-  pinBadgeText: { fontFamily: theme.font.body, fontSize: theme.type.micro, color: theme.color.cream },
-  // Spot card, cluster paging and details
-  card: { position: 'absolute', left: 20, right: 20, bottom: 228, backgroundColor: theme.color.surface, borderRadius: theme.radius.md, padding: 16, borderWidth: 1, borderColor: theme.color.surface2, maxHeight: '60%' },
-  clusterCounter: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginBottom: 8, textAlign: 'center' },
-  imageWrap: { position: 'relative', marginBottom: 10 },
-  navArrow: { position: 'absolute', top: '50%', marginTop: -16 },
-  clusterStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  clusterThumbWrap: { width: 46, height: 46, borderRadius: theme.radius.tile, overflow: 'hidden', opacity: 0.9, borderWidth: 2, borderColor: theme.color.surface2 },
+  pinBadgeText: { fontFamily: theme.font.body, fontSize: theme.type.micro, lineHeight: 13, color: theme.color.cream },
+  // Top overlay: chips, filter note and locate-me
+  topOverlay: { position: 'absolute', left: 0, right: 0 },
+  chipRow: { gap: theme.space[2], paddingHorizontal: theme.space[4], paddingVertical: theme.space[1] },
+  overlayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: theme.space[4], marginTop: theme.space[2], gap: theme.space[2] },
+  filterNote: { flex: 1, backgroundColor: theme.color.photoScrim, borderRadius: theme.radius.md, paddingHorizontal: theme.space[3], paddingVertical: theme.space[2] },
+  filterNoteText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.cream },
+  locateBtn: { shadowColor: theme.color.shadow, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  // Spot card, docked at the bottom
+  card: {
+    position: 'absolute', left: theme.space[3], right: theme.space[3], bottom: theme.space[3],
+    backgroundColor: theme.color.surface, borderRadius: theme.radius.lg, padding: theme.space[4], paddingTop: theme.space[2],
+    borderWidth: 1, borderColor: theme.color.surface2,
+    shadowColor: theme.color.shadow, shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10,
+  },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.space[1] },
+  clusterCounter: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1, color: theme.color.gold },
+  pager: { height: 150, borderRadius: theme.radius.md, overflow: 'hidden', backgroundColor: theme.color.surface2 },
+  cardImage: { height: 150 },
+  cardImageFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface2 },
+  clusterStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2], marginTop: theme.space[3] },
+  clusterThumbWrap: { width: 40, height: 40, borderRadius: theme.radius.tile, overflow: 'hidden', opacity: 0.8, borderWidth: 2, borderColor: theme.color.surface2 },
   clusterThumbActive: { opacity: 1, borderColor: theme.color.gold },
   clusterThumb: { width: '100%', height: '100%' },
-  cardTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
-  cardLocation: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
-  cardGenre: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 4 },
-  cardClose: { position: 'absolute', top: 8, right: 8, zIndex: 2 },
-  cardImage: { width: '100%', height: 120, borderRadius: theme.radius.sm },
-  cardMetaRow: { flexDirection: 'row', marginTop: 4 },
-  cardBestTime: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginLeft: 6 },
-  cardDescription: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: 8, lineHeight: 18 },
-  cardActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-  viewDetailsText: { color: theme.color.gold, fontFamily: theme.font.body, fontSize: theme.type.small },
-  deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: theme.type.small },
-  // Floating action buttons
-  trailFab: { position: 'absolute', right: 20, bottom: 172 },
-  fab: { position: 'absolute', right: 17, bottom: 100 },
+  cardTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream, marginTop: theme.space[3] },
   cardLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 },
-  cardLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: theme.touch },
-  pressed: { opacity: 0.7 },
+  cardLocation: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
+  cardMeta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: theme.space[1] },
+  cardDescription: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: theme.space[2], lineHeight: 18 },
+  cardButton: { marginTop: theme.space[3] },
+  // Floating buttons: same corner and size as the Feed's Capture button
+  trailFab: { position: 'absolute', right: 23, bottom: 88 },
+  fab: { position: 'absolute', right: 20, bottom: 24 },
 });

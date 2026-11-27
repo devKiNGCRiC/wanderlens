@@ -62,6 +62,14 @@ import { IconButton } from "@/components/IconButton";
 import { friendlyError } from "@/lib/friendlyError";
 import { haptics } from "@/lib/haptics";
 import { useTourTarget } from "@/hooks/useTourTarget";
+import { CaptureButton } from "@/components/CaptureButton";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { formatUserType } from "@/lib/formatUserType";
 import { DELETED_ACCOUNT_LABEL, excludeDeletedProfiles } from "@/lib/profiles";
@@ -146,6 +154,27 @@ export default function FeedScreen() {
   );
   // Ref the first-run tour uses to spotlight the camera FAB.
   const cameraFabRef = useTourTarget("feed-camera-fab");
+
+  // Scroll-driven hero motion (UI thread). Clamped so pull-to-refresh's
+  // negative offset doesn't push the hero around.
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const heroTextStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, 200], [1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(scrollY.value, [0, HERO_HEIGHT], [0, HERO_HEIGHT * 0.45], Extrapolation.CLAMP) }],
+  }));
+  const sunStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(scrollY.value, [0, HERO_HEIGHT], [0, HERO_HEIGHT * 0.7], Extrapolation.CLAMP) },
+      { scale: interpolate(scrollY.value, [0, HERO_HEIGHT], [1, 1.25], Extrapolation.CLAMP) },
+    ],
+    opacity: interpolate(scrollY.value, [0, HERO_HEIGHT * 0.8], [0.9, 0.35], Extrapolation.CLAMP),
+  }));
+  const compactStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [HERO_HEIGHT - 130, HERO_HEIGHT - 70], [0, 1], Extrapolation.CLAMP),
+  }));
 
   // Data for the two horizontal strips and the main feed.
   // likedIds / savedIds are Sets of spot ids so each card can check
@@ -532,6 +561,18 @@ export default function FeedScreen() {
     ],
   );
 
+  // Hero subline: honest about what we know. Never "0 spots nearby".
+  const nearbyCount = nearbySpots.length;
+  const tagline = !coords
+    ? permissionDenied
+      ? "Turn on location to see what's shootable near you."
+      : "Finding the light near you…"
+    : nearbyCount === 0
+      ? "No spots pinned near you yet. Be the first to add one."
+      : goldenHourLabel?.active
+        ? `${nearbyCount} ${nearbyCount === 1 ? "spot" : "spots"} nearby ${nearbyCount === 1 ? "is" : "are"} catching it right now.`
+        : `${nearbyCount} ${nearbyCount === 1 ? "spot" : "spots"} within 30 km to plan your next shot.`;
+
   // Number shown on the Filters button badge (0, 1 or 2 active filters).
   const activeFilterCount = (genreFilter ? 1 : 0) + (timeFilter ? 1 : 0);
 
@@ -542,11 +583,13 @@ export default function FeedScreen() {
   // underneath the skeletons.
   return (
     <ScreenBackground>
-      <FlatList
+      <Animated.FlatList
         data={feed}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingBottom: 110 }}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         // Each post is a tall photo card: render a few up front, keep a
         // small window around the viewport, and let Android drop off-screen
         // views.
@@ -556,8 +599,9 @@ export default function FeedScreen() {
         removeClippedSubviews={Platform.OS === "android"}
         ListHeaderComponent={
           <View>
-            {/* Hero: sunset gradient, a "sun" disc, the bell and photo-styles
-                buttons (offset by the top safe-area inset), and the greeting. */}
+            {/* Hero: sunset gradient, a "sun" disc and the greeting. On
+                scroll the content drifts up slower than the list (parallax),
+                fades, and the sun sinks: the hero "sets" as you scroll. */}
             <View style={styles.hero}>
               <LinearGradient
                 colors={theme.gradient.sunsetHero}
@@ -566,28 +610,11 @@ export default function FeedScreen() {
                 end={{ x: 0.5, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
-              <View style={styles.sun} />
-              <IconButton
-                icon="notifications-outline"
-                variant="scrim"
-                iconSize={20}
-                badge={unreadCount}
-                onPress={() => router.push("/notifications")}
-                accessibilityLabel="Notifications"
-                style={[styles.bellBtn, { top: insets.top + 10 }]}
-              />
-              <IconButton
-                icon="color-wand-outline"
-                variant="scrim"
-                iconSize={20}
-                onPress={() => router.push("/photo-studio")}
-                accessibilityLabel="Photo styles"
-                style={[styles.styleBtn, { top: insets.top + 10 }]}
-              />
+              <Animated.View style={[styles.sun, sunStyle]} />
               {/* Greeting. The eyebrow switches to a moon icon and blue color
                   during blue hour, and falls back to a static label until
                   useGoldenHour has a value. */}
-              <View style={styles.heroText}>
+              <Animated.View style={[styles.heroText, heroTextStyle]}>
                 <View style={styles.eyebrowRow}>
                   <Ionicons
                     name={goldenHourLabel?.kind === "blue" ? "moon" : "sunny"}
@@ -612,10 +639,8 @@ export default function FeedScreen() {
                   {"\n"}
                   {firstName}.
                 </Text>
-                <Text style={styles.tagline}>
-                  {nearbySpots.length} spots nearby are catching it right now.
-                </Text>
-              </View>
+                <Text style={styles.tagline}>{tagline}</Text>
+              </Animated.View>
             </View>
 
             {/* "Spots near you": horizontal filmstrip of polaroids, tilted
@@ -820,18 +845,32 @@ export default function FeedScreen() {
 
       {/* Camera FAB: opens the spot camera in standalone mode. collapsable
           is false so Android keeps a real native view for the tour to measure. */}
+      <CaptureButton ref={cameraFabRef} style={styles.fab} />
+
+      {/* Compact header: fades in once the hero has scrolled away, so the
+          screen keeps a name and the light label at the top. */}
+      <Animated.View
+        style={[styles.compactBar, { height: insets.top + 56, paddingTop: insets.top }, compactStyle]}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text style={styles.compactTitle}>Wanderlens</Text>
+        {goldenHourLabel && (
+          <Text style={[styles.compactLabel, goldenHourLabel.kind === "blue" && styles.eyebrowBlue]}>
+            {goldenHourLabel.label}
+          </Text>
+        )}
+      </Animated.View>
+      {/* The bell stays put, top-right, over both the hero and the compact header. */}
       <IconButton
-        ref={cameraFabRef}
-        collapsable={false}
-        icon="camera"
-        variant="fab"
-        iconSize={22}
-        haptic="tap"
-        onPress={() =>
-          router.push({ pathname: "/spot-camera", params: { standalone: "1" } })
-        }
-        style={styles.fab}
-        accessibilityLabel="Capture a geo-tagged spot photo"
+        icon="notifications-outline"
+        variant="scrim"
+        iconSize={20}
+        badge={unreadCount}
+        onPress={() => router.push("/notifications")}
+        accessibilityLabel="Notifications"
+        style={[styles.bellBtn, { top: insets.top + 6 }]}
       />
     </ScreenBackground>
   );
@@ -840,6 +879,8 @@ export default function FeedScreen() {
 // Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
 // How often a focus may refresh the nearby strips (they need GPS and change slowly).
 const STRIPS_REFRESH_MS = 2 * 60 * 1000;
+// Height of the sunset hero; the scroll animations are measured against it.
+const HERO_HEIGHT = 320;
 
 /** Empty-state copy for the Explore list, per sort, in the app's voice. */
 function emptyMessage(sort: FeedSort, window: FeedWindow, filtered: boolean) {
@@ -875,7 +916,7 @@ function emptyAction(
 
 const styles = StyleSheet.create({
   // Hero, bell / photo-styles buttons, greeting
-  hero: { height: 320, overflow: "hidden" },
+  hero: { height: HERO_HEIGHT, overflow: "hidden" },
   sun: {
     position: "absolute",
     top: 64,
@@ -886,8 +927,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.gold,
     opacity: 0.9,
   },
-  bellBtn: { position: "absolute", left: 16 },
-  styleBtn: { position: "absolute", right: 16 },
+  bellBtn: { position: "absolute", right: 16 },
   heroText: { position: "absolute", left: 26, right: 26, bottom: 26 },
   eyebrowRow: {
     flexDirection: "row",
@@ -1004,4 +1044,7 @@ const styles = StyleSheet.create({
   },
   fab: { position: "absolute", right: 20, bottom: 24 },
   pressed: { opacity: 0.75 },
+  compactBar: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: 20, justifyContent: "center", backgroundColor: theme.color.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.color.surface2 },
+  compactTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.gold },
+  compactLabel: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1, color: theme.color.gold, marginTop: 1 },
 });

@@ -104,7 +104,9 @@ export default function AddSpot() {
   const { session } = useAuth();
   const navigation = useNavigation();
   // Edit mode: the id of the spot being edited, from /spot/[id]'s Edit button.
-  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  // `pick=1` (from the Capture button's "Choose from your photos") opens the
+  // photo library straight away instead of the empty form.
+  const { editId, pick } = useLocalSearchParams<{ editId?: string; pick?: string }>();
   const isEdit = !!editId;
   const [editLoading, setEditLoading] = useState(isEdit);
   const [editLoadError, setEditLoadError] = useState(false);
@@ -167,6 +169,19 @@ export default function AddSpot() {
   // while uploading, backing out again would pop an unrelated screen.
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
+
+  // Capture → "Choose from your photos": open the library once on arrival.
+  // A short delay lets the modal finish sliding in before the picker covers it.
+  const autoPickedRef = useRef(false);
+  useEffect(() => {
+    if (pick !== '1' || isEdit || autoPickedRef.current) return;
+    // The ref is set when the picker actually opens, so a dev-mode double
+    // effect (mount → cleanup → mount) can't cancel it.
+    const id = setTimeout(() => { autoPickedRef.current = true; pickFromLibrary(); }, 350);
+    return () => clearTimeout(id);
+  // pickFromLibrary is a plain function re-created each render; this runs once by design.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick, isEdit]);
   const [showMoreGenres, setShowMoreGenres] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState<string | null>(null);
   const [customMode, setCustomMode] = useState(false);

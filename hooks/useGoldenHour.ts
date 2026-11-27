@@ -14,8 +14,8 @@ import { useEffect, useState } from 'react';
 import { getSunTimes, type SunTimes } from '@/lib/sunTimes';
 import { computeNextLightEvent, formatLightEvent } from '@/lib/goldenHour';
 
-/** What the hero renders: the text label and which palette (golden or blue) to style it with. */
-export type GoldenHourDisplay = { label: string; kind: 'golden' | 'blue' };
+/** What the hero renders: the text label, which palette (golden or blue) to style it with, and whether that light is happening now. */
+export type GoldenHourDisplay = { label: string; kind: 'golden' | 'blue'; active: boolean };
 
 // Live-updating "GOLDEN HOUR · 42M" style label for the feed hero. Fetches
 // today's sun times once per location change, then recomputes the display
@@ -56,7 +56,7 @@ export function useGoldenHour(lat: number | null, lng: number | null): GoldenHou
       if (cancelled) return;
       // If tomorrow's fetch failed, fall back to today's times as an approximation.
       const event = computeNextLightEvent(now, today, tomorrow ?? today);
-      setDisplay({ label: formatLightEvent(event), kind: event.kind });
+      setDisplay({ label: formatLightEvent(event), kind: event.kind, active: event.active });
     }
 
     // Run immediately, then once a minute (the label has minute resolution).

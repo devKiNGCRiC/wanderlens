@@ -37,7 +37,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'camera',
     title: 'Capture a spot',
-    body: 'Snap a geo-tagged photo in one tap. Location, altitude and weather are captured with it.',
+    body: 'Add a spot from here or from the Map. Shoot a geo-tagged photo (location, altitude and weather come with it) or pick one from your library.',
     tab: 'index',
     target: { kind: 'element', id: 'feed-camera-fab' },
   },
@@ -51,7 +51,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'trail',
     title: 'AI photo trail',
-    body: 'Turns real community spots into a photo route for your day.',
+    body: 'Turns real community spots into a walkable photo route, drawn on the map and timed for golden hour.',
     tab: 'map',
     target: { kind: 'element', id: 'map-trail-fab' },
   },
