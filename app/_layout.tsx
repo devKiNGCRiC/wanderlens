@@ -13,7 +13,8 @@
  * - `RootLayout` nests the providers: AuthProvider (session + profile) on the
  *   outside, then ChatProvider and NotificationsProvider, which can call
  *   useAuth() because they sit inside it, then the React Navigation theme.
- * - `RootNavigator` loads fonts, reads auth state via useAuth(), shows
+ * - `RootNavigator` loads fonts (the native splash stays up meanwhile, see
+ *   preventAutoHideAsync below), reads auth state via useAuth(), shows
  *   <SplashLoading /> until both are ready, then renders the route Stack.
  * - The Stack is split into four `<Stack.Protected>` blocks. Each has a
  *   `guard` boolean; screens inside a block exist only while its guard is
@@ -39,6 +40,8 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Sentry from '@sentry/react-native';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -76,6 +79,13 @@ Sentry.init({
  * of this Stack, so a modal opened directly, e.g. from a deep link, still has
  * the tabs underneath it to go back to.
  */
+// Keep the native splash (app.json: dusk background + icon) up until the
+// fonts are ready. Called at module scope, not awaited, as the expo-splash-screen
+// docs recommend, so it runs before the splash could auto-hide. The fade
+// applies on iOS; Android uses the system splash exit.
+SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 300, fade: true });
+
 export const unstable_settings = {
   anchor: '(tabs)',
 };
@@ -89,7 +99,7 @@ export const unstable_settings = {
 function RootNavigator() {
   // Load every custom font weight the app uses. `fontsLoaded` stays false
   // until they are all ready.
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Fraunces_500Medium, Fraunces_500Medium_Italic,
     Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold,
     IBMPlexMono_400Regular, IBMPlexMono_500Medium,
@@ -99,10 +109,20 @@ function RootNavigator() {
   // `recoveryTokens` is set when the app was opened from a password-reset link.
   const { session, profile, loading, recoveryTokens } = useAuth();
 
+  // A font that fails to load must not leave the app stuck on the splash:
+  // carry on with system fonts in that case.
+  const fontsReady = fontsLoaded || !!fontError;
+  useEffect(() => {
+    if (fontsReady) SplashScreen.hide();
+  }, [fontsReady]);
+
   // Hold on the splash screen until fonts and auth are both resolved.
   // Rendering the Stack earlier would evaluate the guards with a
   // not-yet-known session and briefly flash the wrong screen (e.g. login).
-  if (!fontsLoaded) return <SplashLoading />;
+  // Fonts are the only thing the native splash waits for. Once they're in,
+  // hand off to the branded SplashLoading (now able to use Fraunces) for the
+  // rest of the auth check, rather than holding a static native image.
+  if (!fontsReady) return null;
   if (loading) return <SplashLoading />;
 
   // Derived flags the guards below are built from. `!!` turns a possibly
@@ -150,7 +170,8 @@ function RootNavigator() {
             expo-router makes any route NOT listed in a Protected block
             reachable regardless of auth state, and leaves it in history
             after sign-out. */}
-        <Stack.Screen name="spot/[id]" />
+        {/* Fades in, so the tapped photo (carried over as the `cover` param) appears in place rather than sliding across. */}
+        <Stack.Screen name="spot/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="spot-likes/[id]" />
         <Stack.Screen name="user/[id]" />
         <Stack.Screen name="chat/[id]" />
