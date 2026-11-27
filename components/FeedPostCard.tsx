@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/constants/theme';
 import { PhotoCarousel } from '@/components/PhotoCarousel';
 import { Avatar } from '@/components/Avatar';
+import { haptics } from '@/lib/haptics';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
 import type { SpotPhoto } from '@/lib/spotPhotos';
 
@@ -76,8 +77,8 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
         {post.distance_m != null && <Text style={styles.distance}>{formatDistance(post.distance_m)}</Text>}
       </Pressable>
 
-      {/* Swipe through a multi-photo post; a tap on any photo opens the spot. */}
-      <PhotoCarousel photos={carouselPhotos} height={320} style={styles.image} label={post.title} onPress={() => onOpenSpot(post.id)} />
+      {/* Swipe through a multi-photo post; a tap opens the spot, a double tap likes it. */}
+      <PhotoCarousel photos={carouselPhotos} height={320} style={styles.image} label={post.title} onPress={() => onOpenSpot(post.id)} onDoubleTap={() => { if (!isLiked) onLike(post); else haptics.toggle(); }} />
 
       {/* Icons sit at their natural spacing; hitSlop grows each tap area to ~44pt without widening the gaps. */}
       <View style={styles.actionsRow}>
