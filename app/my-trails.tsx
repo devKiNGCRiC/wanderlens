@@ -29,9 +29,17 @@ import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
+import { TrailMap } from '@/components/TrailMap';
+import { LegLabel, TrailPlanSummary } from '@/components/TrailPlan';
 
 /** One stop inside a saved trail's JSON `stops` value: the spot fields captured at save time, plus the AI tip. */
-type TrailStop = { id: string; title: string; photo_url: string | null; genre: string | null; time_of_day: string | null; best_time: string | null; tip: string };
+type TrailStop = { id: string; title: string; photo_url: string | null; genre: string | null; time_of_day: string | null; best_time: string | null; tip: string; lat?: number | null; lng?: number | null };
+type MappedStop = TrailStop & { lat: number; lng: number };
+
+/** The stops as map points, or null if any stop is missing coordinates (then the map is skipped). */
+function mappable(stops: TrailStop[]): MappedStop[] | null {
+  return stops.every((s) => typeof s.lat === 'number' && typeof s.lng === 'number') ? (stops as MappedStop[]) : null;
+}
 /** One row of the `trails` table, as used by this screen. */
 type Trail = { id: string; summary: string | null; genre_filter: string | null; stops: TrailStop[]; created_at: string };
 
@@ -121,10 +129,16 @@ export default function MyTrails() {
               )}
 
               {/* Expanded: numbered stops (tap opens /spot/[id]) and the delete action. */}
-              {expanded && (
+              {expanded && (() => {
+                const points = mappable(item.stops);
+                return (
                 <View style={{ marginTop: 12 }}>
+                  {points && <TrailMap stops={points} height={200} />}
+                  {points && <TrailPlanSummary stops={points} />}
                   {item.stops.map((stop, i) => (
-                    <Pressable key={stop.id} style={styles.stopCard} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: stop.id } })}>
+                    <View key={stop.id}>
+                    {points && i > 0 && <LegLabel from={points[i - 1]} to={points[i]} />}
+                    <Pressable style={styles.stopCard} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: stop.id } })} accessibilityRole="button" accessibilityLabel={`Stop ${i + 1}: ${stop.title}`}>
                       <View style={styles.stopNumber}><Text style={styles.stopNumberText}>{i + 1}</Text></View>
                       {stop.photo_url ? <Image source={{ uri: stop.photo_url }} style={styles.stopImage} /> : <View style={[styles.stopImage, { backgroundColor: theme.color.surface2 }]} />}
                       <View style={{ flex: 1 }}>
@@ -133,12 +147,14 @@ export default function MyTrails() {
                         <Text style={styles.stopTip}>{stop.tip}</Text>
                       </View>
                     </Pressable>
+                    </View>
                   ))}
                   <Pressable onPress={() => handleDelete(item.id)} style={styles.deleteBtn}>
                     <Text style={styles.deleteBtnText}>Delete trail</Text>
                   </Pressable>
                 </View>
-              )}
+              );
+              })()}
             </View>
           );
         }}

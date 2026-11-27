@@ -36,6 +36,8 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { useAuth } from '@/context/AuthProvider';
 import { friendlyError } from '@/lib/friendlyError';
+import { TrailMap } from '@/components/TrailMap';
+import { LegLabel, TrailPlanSummary } from '@/components/TrailPlan';
 
 // Genre focus chips. 'Any' is sent to the AI as null (no genre preference).
 const GENRES = ['Any', 'Street', 'Landscape', 'Portrait', 'Astro', 'Wildlife', 'Architecture', 'Travel'];
@@ -63,6 +65,9 @@ export default function TrailGenerator() {
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [trail, setTrail] = useState<{ stops: TrailStop[]; summary: string } | null>(null);
+  // Where the user was when the trail was generated: the map's "you" dot and
+  // the first leg of the walking estimate.
+  const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);
 
   /**
    * Generates a new trail: location, then nearby spots, then the AI call.
@@ -76,6 +81,7 @@ export default function TrailGenerator() {
     try {
       const loc = await refresh();
       if (!loc) { Alert.alert('Location needed', 'Enable location to generate a trail.'); return; }
+      setOrigin(loc);
 
       // Fetch real community spots within 50 km of the user. The trail can
       // only ever contain spots from this list.
@@ -175,8 +181,12 @@ export default function TrailGenerator() {
         {trail && (
           <View style={{ marginTop: 28 }}>
             <Text style={styles.summary}>{trail.summary}</Text>
+            <TrailMap stops={trail.stops} from={origin} />
+            <TrailPlanSummary stops={trail.stops} from={origin} />
             {trail.stops.map((stop, i) => (
-              <Pressable key={stop.id} style={styles.stopCard} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: stop.id } })}>
+              <View key={stop.id}>
+              {i > 0 && <LegLabel from={trail.stops[i - 1]} to={stop} />}
+              <Pressable style={({ pressed }) => [styles.stopCard, pressed && styles.pressed]} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: stop.id } })} accessibilityRole="button" accessibilityLabel={`Stop ${i + 1}: ${stop.title}. ${stop.tip}`}>
                 <View style={styles.stopNumber}><Text style={styles.stopNumberText}>{i + 1}</Text></View>
                 {stop.photo_url ? <Image source={{ uri: stop.photo_url }} style={styles.stopImage} /> : <View style={styles.stopImageFallback} />}
                 <View style={{ flex: 1 }}>
@@ -185,6 +195,7 @@ export default function TrailGenerator() {
                   <Text style={styles.stopTip}>{stop.tip}</Text>
                 </View>
               </Pressable>
+              </View>
             ))}
 
             {/* Save button has three looks: saving spinner, "Saved" (disabled), or "Save this trail". */}
@@ -236,4 +247,5 @@ const styles = StyleSheet.create({
   saveBtn: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 13, marginTop: 6 },
   saveBtnDone: { opacity: 0.7 },
   saveBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
+  pressed: { opacity: 0.8 },
 });

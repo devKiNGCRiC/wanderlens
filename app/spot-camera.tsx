@@ -45,6 +45,8 @@ import { reverseGeocode, formatDMS } from '@/lib/geocoding';
 import { saveViewAsImage, saveLocalUriToGallery } from '@/lib/media';
 import { useSpotCameraStore, type CapturedPhoto } from '@/store/spotCamera';
 import { settingsFromExif, type PhotoSettings } from '@/lib/photoSettings';
+// The mini-map on the geo-tag card uses the same free OpenFreeMap style as every other map.
+import { OPENFREEMAP_STYLE } from '@/constants/map';
 
 /**
  * Everything resolved about where the photo was taken. Every field is null
@@ -55,10 +57,6 @@ type GeoData = { lat: number | null; lng: number | null; altitude: number | null
 /** The raw capture from expo-camera, plus an ISO timestamp taken right after the shutter. */
 type Photo = { uri: string; width: number; height: number; capturedAt: string; settings: PhotoSettings };
 
-// Same free OpenFreeMap style already used by the main Map tab (app/(tabs)/map.tsx)
-// — the mini-map on the geo-tag card should look like the same map, and it
-// costs no API key/billing either way.
-const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 // Rectangular, not square — widening the map (not its height) absorbs more
 // of the row's width without growing the card taller, which a square map
 // can't do on its own.

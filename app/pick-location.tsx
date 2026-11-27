@@ -41,7 +41,7 @@ import { haversineMeters } from '@/lib/clusterSpots';
 import { ScreenBackground } from '@/components/ScreenBackground';
 
 // OpenFreeMap vector style, the same free tile source used by the other maps in the app.
-const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+import { OPENFREEMAP_STYLE } from '@/constants/map';
 
 // Wait this long after the last tap before looking the point up.
 const LOOKUP_DELAY_MS = 800;
