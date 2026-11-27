@@ -58,6 +58,8 @@ import { exposureLine, gearLine } from '@/lib/photoSettings';
 import { useToast } from '@/context/ToastProvider';
 import { friendlyError } from '@/lib/friendlyError';
 import { haptics } from '@/lib/haptics';
+import { IconButton } from '@/components/IconButton';
+import { LightCard } from '@/components/LightCard';
 
 /** The spot plus creator profile fields, as returned by the get_spot RPC. */
 type SpotDetail = {
@@ -413,10 +415,10 @@ export default function SpotDetail() {
             label={spot.title}
             onPress={(i) => { setViewerIndex(i); setViewerVisible(true); }}
             onIndexChange={setPhotoIndex}
+            // Double-tap only ever likes (never unlikes), like every photo app.
+            onDoubleTap={() => { if (!liked) toggleLike(); else haptics.toggle(); }}
           />
-          <Pressable onPress={() => router.back()} style={[styles.backBtn, { top: insets.top + 10 }]}>
-            <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
-          </Pressable>
+          <IconButton icon="chevron-back" variant="scrim" iconSize={20} onPress={() => router.back()} accessibilityLabel="Back" style={[styles.backBtn, { top: insets.top + 10 }]} />
         </View>
 
         <View style={styles.body}>
@@ -450,6 +452,8 @@ export default function SpotDetail() {
             {spot.time_of_day && <View style={styles.tag}><Text style={styles.tagText}>{spot.time_of_day}</Text></View>}
             {spot.best_time && <View style={styles.tag}><Text style={styles.tagText}>{spot.best_time}</Text></View>}
           </View>
+          {/* When the light is good here: next golden/blue hour at the spot's own coordinates. */}
+          <LightCard lat={spot.lat} lng={spot.lng} />
           {/* How the photo on screen was shot (follows the carousel). */}
           {anyPhotoHasSettings ? (
             <View
@@ -703,7 +707,7 @@ const styles = StyleSheet.create({
   errorBackBtn: { marginTop: 8, paddingVertical: 12, paddingHorizontal: 24 },
   errorBackText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted },
   // Hero and creator
-  backBtn: { position: 'absolute', left: 16, width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.scrim, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { position: 'absolute', left: 16 },
   body: { padding: 20 },
   creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   creatorAvatar: { width: 28, height: 28, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
