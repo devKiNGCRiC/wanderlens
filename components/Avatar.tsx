@@ -1,57 +1,58 @@
 /**
- * Avatar, a round profile picture with an initial-letter fallback.
+ * Avatar, a person's round photo with an initial-letter fallback.
  *
- * Purpose: the shared user avatar across the feed, spot detail, chat,
- * notifications, group screens, edit-profile and some skeletons.
+ * Use this everywhere a profile picture appears, rather than re-building a
+ * gold circle + Image + initial per screen. It uses expo-image, which caches
+ * on disk (its default `cachePolicy`), so scrolling a list doesn't re-download
+ * every face. `recyclingKey` blanks the view while a recycled row loads its
+ * new photo, so a list never flashes the previous person's face.
  *
- * How it works:
- * - If `uri` is set, shows that image cropped to a circle.
- * - Otherwise shows the first letter of `label` in the display font on a
- *   gold circle, so users without a photo still get a recognisable mark.
- * - `size` drives width, height, corner radius and the fallback font size.
+ * `ring` adds the gold outline used on Connect cards.
  */
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { theme } from '@/constants/theme';
 
-/**
- * `uri` is the avatar image URL (null/undefined when the user has none);
- * `label` is usually the display name or username; `size` is the diameter in points.
- */
 type Props = {
   uri?: string | null;
+  /** Display name; its first letter is the fallback, and it labels the image for screen readers. */
   label: string;
   size?: number;
+  ring?: boolean;
 };
 
-/** Renders the circular avatar. Default size is 42pt. */
-export function Avatar({ uri, label, size = 42 }: Props) {
-  // Empty label -> '' -> fall back to '?'.
+export function Avatar({ uri, label, size = 42, ring = false }: Props) {
   const initial = label.charAt(0).toUpperCase() || '?';
-  // Size-dependent values (diameter, radius, font size) are inline because
-  // they change per call; the static parts live in the StyleSheet.
-  return (
-    <View
-      style={[
-        styles.circle,
-        { width: size, height: size, borderRadius: size / 2 },
-      ]}>
+  const circle = (
+    <View style={[styles.circle, { width: size, height: size }]}>
       {uri ? (
-        <Image source={{ uri }} style={styles.image} />
+        <Image
+          source={{ uri }}
+          style={styles.image}
+          contentFit="cover"
+          transition={120}
+          recyclingKey={uri}
+          accessibilityLabel={`${label}'s photo`}
+        />
       ) : (
-        <Text style={[styles.text, { fontSize: size * 0.4 }]}>{initial}</Text>
+        <Text style={[styles.text, { fontSize: Math.round(size * 0.4) }]}>{initial}</Text>
       )}
     </View>
   );
+  if (!ring) return circle;
+  const outer = size + 8;
+  return <View style={[styles.ring, { width: outer, height: outer }]}>{circle}</View>;
 }
 
-// Colors and font come from theme tokens in constants/theme.ts.
 const styles = StyleSheet.create({
   circle: {
+    borderRadius: theme.radius.pill,
     backgroundColor: theme.color.gold,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  ring: { borderRadius: theme.radius.pill, borderWidth: 2, borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
   text: { fontFamily: theme.font.display, color: theme.color.dusk },
 });

@@ -45,6 +45,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/context/AuthProvider';
 import { ChatProvider } from '@/context/ChatProvider';
 import { NotificationsProvider } from '@/context/NotificationsProvider';
+import { ToastProvider } from '@/context/ToastProvider';
 import { SplashLoading } from '@/components/SplashLoading';
 
 // Font families used across the app via theme.font in constants/theme.ts:
@@ -189,7 +190,11 @@ function RootLayout() {
       <ChatProvider>
         <NotificationsProvider>
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <RootNavigator />
+            {/* ToastProvider sits above the navigator so a toast survives
+                navigation (e.g. "Spot deleted" shown while going back). */}
+            <ToastProvider>
+              <RootNavigator />
+            </ToastProvider>
             <StatusBar style="auto" />
           </ThemeProvider>
         </NotificationsProvider>

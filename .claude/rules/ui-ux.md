@@ -39,6 +39,37 @@ radius: sm 4 · md 14 · lg 22
 If a design genuinely needs a value that isn't there, add it to `theme.ts` and
 use the token — don't inline it.
 
+Beyond the core palette, `theme.ts` also holds:
+
+```ts
+type:   micro 11 · caption 12 · small 13 · body 15 · title 17 · h2 20 · h1 26 · display 30 · jumbo 34
+radius: xs 2 · sm 4 · tile 8 · md 14 · lg 22 · pill 999 (circles and chips)
+space:  theme.space[n] = 4n (0–48) · touch: 44
+color:  scrim / scrimLight / scrimHeavy, backdrop / backdropDeep, glass, sunset*, sky*, …
+gradient: sunsetHero, sunsetBanner, sunsetBannerFade, sky
+```
+
+Every `fontSize` is a `theme.type.*` step (11 is the floor) and every
+`borderRadius` a `theme.radius.*` token. No numeric literals for either.
+
+## Shared primitives: use these, don't hand-roll
+
+| Need | Use |
+|---|---|
+| Text button | `components/Button.tsx` (primary / secondary / ghost / destructive, md / sm) |
+| Icon-only button | `components/IconButton.tsx`; `accessibilityLabel` is a required prop |
+| Selectable pill | `components/Chip.tsx` |
+| Tab switcher | `components/SegmentedControl.tsx` |
+| Empty / failed list | `EmptyState` / `ErrorState` in `components/EmptyState.tsx` |
+| Profile photo | `components/Avatar.tsx` (expo-image, cached) |
+| Result feedback | `useToast()` from `context/ToastProvider.tsx`; Alert only to confirm something destructive |
+| Error copy | `friendlyError(err, fallback)` from `lib/friendlyError.ts`; never show `error.message` |
+| Haptics | `haptics.tap / toggle / success / warning / error` from `lib/haptics.ts` (works on Android too) |
+
+**Toast gotcha:** screens with `presentation: 'modal'` are native modals on
+iOS and cover the toast layer, so those screens keep a (friendly) Alert for
+errors. RN `<Modal>` sheets do the same, so close the sheet before toasting.
+
 ## Typography roles
 
 - **Fraunces (display)** — screen titles and hero moments only. It's the voice
