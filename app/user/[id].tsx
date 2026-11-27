@@ -253,7 +253,7 @@ export default function PublicProfile() {
           <View>
             {/* Banner image (or warm gradient) with back and "..." menu buttons. */}
             <View style={styles.banner}>
-              {profile.banner_url ? <Image source={{ uri: profile.banner_url }} style={StyleSheet.absoluteFill} /> : <LinearGradient colors={['#C9683E', '#4B3F72', 'transparent']} style={StyleSheet.absoluteFill} />}
+              {profile.banner_url ? <Image source={{ uri: profile.banner_url }} style={StyleSheet.absoluteFill} /> : <LinearGradient colors={theme.gradient.sunsetBannerFade} style={StyleSheet.absoluteFill} />}
               <Pressable onPress={() => router.back()} style={[styles.backBtn, { top: insets.top + 10 }]}>
                 <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
               </Pressable>
@@ -372,46 +372,46 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.dusk },
   // Load-error state (matches the Retry pattern in app/(tabs)/chat.tsx)
   errorWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  errorText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', paddingHorizontal: 40 },
+  errorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', paddingHorizontal: 40 },
   retryBtn: { marginTop: 16, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 12, paddingHorizontal: 24 },
-  retryText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.gold },
+  retryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   errorBackBtn: { marginTop: 8, paddingVertical: 12, paddingHorizontal: 24 },
-  errorBackText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted },
+  errorBackText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted },
   banner: { height: 140, backgroundColor: theme.color.surface },
-  backBtn: { position: 'absolute', left: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(20,23,31,0.55)', alignItems: 'center', justifyContent: 'center' },
-  menuBtn: { position: 'absolute', right: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(20,23,31,0.55)', alignItems: 'center', justifyContent: 'center' },
+  backBtn: { position: 'absolute', left: 16, width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.scrim, alignItems: 'center', justifyContent: 'center' },
+  menuBtn: { position: 'absolute', right: 16, width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.scrim, alignItems: 'center', justifyContent: 'center' },
   // Header: avatar, name, bio
   header: { padding: 24, paddingTop: 0 },
-  avatarRing: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', marginTop: -48, backgroundColor: theme.color.dusk },
-  avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarRing: { width: 96, height: 96, borderRadius: theme.radius.pill, borderWidth: 3, borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', marginTop: -48, backgroundColor: theme.color.dusk },
+  avatar: { width: 84, height: 84, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontFamily: theme.font.display, fontSize: 28, color: theme.color.dusk },
-  name: { fontFamily: theme.font.display, fontSize: 21, color: theme.color.cream, marginTop: 14 },
-  username: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.gold, marginTop: 2 },
-  country: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted, marginTop: 4 },
-  bio: { fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream, marginTop: 10, lineHeight: 19 },
+  avatarText: { fontFamily: theme.font.display, fontSize: theme.type.display, color: theme.color.dusk },
+  name: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream, marginTop: 14 },
+  username: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.gold, marginTop: 2 },
+  country: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, marginTop: 4 },
+  bio: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: 10, lineHeight: 19 },
   // Tag and genre chips
   tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 20, paddingVertical: 5, paddingHorizontal: 12 },
-  tagText: { fontFamily: theme.font.bodyRegular, fontSize: 11.5, color: theme.color.muted },
+  tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.pill, paddingVertical: 5, paddingHorizontal: 12 },
+  tagText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
   genreRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  genreChip: { backgroundColor: 'rgba(232,166,76,0.12)', borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
-  genreChipText: { fontFamily: theme.font.mono, fontSize: 10, color: theme.color.gold },
-  placeChip: { backgroundColor: 'rgba(75,63,114,0.25)', borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
-  placeChipText: { fontFamily: theme.font.mono, fontSize: 10, color: '#B7A9E0' },
+  genreChip: { backgroundColor: theme.color.goldBadgeTint, borderRadius: theme.radius.md, paddingVertical: 4, paddingHorizontal: 10 },
+  genreChipText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
+  placeChip: { backgroundColor: theme.color.blueHourTint, borderRadius: theme.radius.md, paddingVertical: 4, paddingHorizontal: 10 },
+  placeChipText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.blueHourLight },
   // Connection and message buttons
   connectBtn: { flexDirection: 'row', gap: 7, marginTop: 18, backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
-  connectBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.dusk },
+  connectBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.dusk },
   pendingBtn: { marginTop: 18, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 12, alignItems: 'center' },
-  pendingBtnText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted },
+  pendingBtnText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   connectedBtn: { flexDirection: 'row', gap: 6, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
-  connectedBtnText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.gold },
+  connectedBtnText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.gold },
   removeBtn: { width: 44, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
   messageBtn: { flexDirection: 'row', gap: 7, marginTop: 10, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   messageBtnDisabled: { borderColor: theme.color.surface2 },
-  messageBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.gold },
+  messageBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   respondRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
   // Divider and section title
   divider: { height: 1, backgroundColor: theme.color.surface2, marginTop: 24, marginBottom: 14 },
-  sectionTitle: { fontFamily: theme.font.display, fontSize: 16, color: theme.color.cream },
+  sectionTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
 });

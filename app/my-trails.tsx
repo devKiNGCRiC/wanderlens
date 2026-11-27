@@ -152,27 +152,27 @@ export default function MyTrails() {
 const styles = StyleSheet.create({
   // Top bar
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
+  backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   // Trail card and its header
   trailCard: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, padding: 14, marginBottom: 14 },
   trailHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  trailMeta: { fontFamily: theme.font.mono, fontSize: 9.5, letterSpacing: 1, color: theme.color.gold },
-  trailSummary: { fontFamily: theme.font.displayItalic, fontSize: 14, color: theme.color.cream, marginTop: 6, lineHeight: 20 },
-  trailTime: { fontFamily: theme.font.mono, fontSize: 9, color: theme.color.muted, marginTop: 6 },
+  trailMeta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1, color: theme.color.gold },
+  trailSummary: { fontFamily: theme.font.displayItalic, fontSize: theme.type.body, color: theme.color.cream, marginTop: 6, lineHeight: 20 },
+  trailTime: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 6 },
   // Collapsed thumbnails
   previewRow: { flexDirection: 'row', gap: 6, marginTop: 12 },
-  previewThumb: { width: 52, height: 52, borderRadius: 8 },
+  previewThumb: { width: 52, height: 52, borderRadius: theme.radius.tile },
   // Expanded stop rows
   stopCard: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.color.surface2 },
-  stopNumber: { width: 22, height: 22, borderRadius: 11, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
-  stopNumberText: { fontFamily: theme.font.body, fontSize: 11, color: theme.color.dusk },
-  stopImage: { width: 48, height: 48, borderRadius: 8 },
-  stopTitle: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.cream },
-  stopMeta: { fontFamily: theme.font.mono, fontSize: 9, color: theme.color.gold, marginTop: 2 },
-  stopTip: { fontFamily: theme.font.bodyRegular, fontSize: 11, color: theme.color.muted, marginTop: 3, lineHeight: 15 },
+  stopNumber: { width: 22, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
+  stopNumberText: { fontFamily: theme.font.body, fontSize: theme.type.micro, color: theme.color.dusk },
+  stopImage: { width: 48, height: 48, borderRadius: theme.radius.tile },
+  stopTitle: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
+  stopMeta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 2 },
+  stopTip: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 3, lineHeight: 15 },
   // Delete action and empty state
   deleteBtn: { marginTop: 12, alignSelf: 'flex-start' },
-  deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: 12 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', padding: 40 },
+  deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: theme.type.caption },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
 });

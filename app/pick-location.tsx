@@ -221,17 +221,17 @@ function spokenCoords(lat: number, lng: number) {
 const styles = StyleSheet.create({
   map: { flex: 1 },
   // Map pin and floating back button
-  pin: { width: 22, height: 22, borderRadius: 11, backgroundColor: theme.color.ember, borderWidth: 3, borderColor: theme.color.cream },
-  backBtn: { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: theme.color.photoScrim, alignItems: 'center', justifyContent: 'center' },
+  pin: { width: 22, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.color.ember, borderWidth: 3, borderColor: theme.color.cream },
+  backBtn: { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.photoScrim, alignItems: 'center', justifyContent: 'center' },
   // Bottom sheet
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.color.surface, borderTopWidth: 1, borderTopColor: theme.color.surface2, padding: 20, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg },
-  hint: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', marginBottom: 12 },
+  hint: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginBottom: 12 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' },
-  labelText: { fontFamily: theme.font.body, fontSize: 14, color: theme.color.cream },
-  metaText: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.cream, marginTop: 8, textAlign: 'center' },
+  labelText: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  metaText: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.cream, marginTop: 8, textAlign: 'center' },
   confirmBtn: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, minHeight: 48, justifyContent: 'center', alignItems: 'center', marginTop: 16 },
   confirmBtnDisabled: { opacity: 0.5 },
-  limitText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, textAlign: 'center', marginTop: 12 },
+  limitText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, textAlign: 'center', marginTop: 12 },
   limitTextOver: { color: theme.color.ember },
-  confirmBtnText: { fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.dusk },
+  confirmBtnText: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.dusk },
 });

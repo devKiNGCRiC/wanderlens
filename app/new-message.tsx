@@ -233,14 +233,14 @@ export default function NewMessageScreen() {
 // Styles use colour, font and radius tokens from constants/theme.ts.
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20 },
-  sectionLabel: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.muted, marginBottom: 8, marginTop: 4 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: 14 },
+  sectionLabel: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginBottom: 8, marginTop: 4 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: theme.type.body },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   conversationRowWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.cream },
-  username: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.gold, marginTop: 2 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
+  name: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  username: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 2 },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
   searchErrorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  searchErrorText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
-  searchRetryText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.gold },
+  searchErrorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
+  searchRetryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
 });

@@ -45,7 +45,7 @@ export function RequestBanner({ name, onAccept }: Props) {
 // Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
 const styles = StyleSheet.create({
   banner: { margin: 14, padding: 14, borderRadius: theme.radius.md, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, gap: 10 },
-  text: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted, lineHeight: 18 },
+  text: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, lineHeight: 18 },
   acceptBtn: { backgroundColor: theme.color.gold, borderRadius: theme.radius.sm, paddingVertical: 9, alignItems: 'center' },
-  acceptText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.dusk },
+  acceptText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.dusk },
 });

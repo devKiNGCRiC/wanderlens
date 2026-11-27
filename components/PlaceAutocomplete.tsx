@@ -139,18 +139,18 @@ export function PlaceAutocomplete({ value, onChange, placeholder = 'Add a destin
 const styles = StyleSheet.create({
   // Destination chips
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, maxWidth: 240 },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, maxWidth: 240 },
   chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { color: theme.color.cream, fontSize: 13, fontFamily: theme.font.bodyRegular },
+  chipText: { color: theme.color.cream, fontSize: theme.type.small, fontFamily: theme.font.bodyRegular },
   chipTextSelected: { color: theme.color.dusk, fontFamily: theme.font.body },
   // Search input row
   customRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   addBtn: { backgroundColor: theme.color.surface2, borderRadius: theme.radius.sm, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  addBtnText: { color: theme.color.cream, fontFamily: theme.font.body, fontSize: 13 },
+  addBtnText: { color: theme.color.cream, fontFamily: theme.font.body, fontSize: theme.type.small },
   // Spinner and suggestion list
   spinner: { marginTop: 10 },
   suggestions: { marginTop: 8, backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: theme.color.surface2, overflow: 'hidden' },
   suggestionRow: { paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: theme.color.surface2 },
-  suggestionText: { color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 13.5 },
+  suggestionText: { color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
 });

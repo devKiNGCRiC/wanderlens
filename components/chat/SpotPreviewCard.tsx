@@ -67,11 +67,11 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, padding: 8, width: 220 },
   // Thumbnail and its viewfinder corner brackets (offset -2 so they sit just outside the photo)
   thumbWrap: { width: 46, height: 46, position: 'relative' },
-  thumb: { width: '100%', height: '100%', borderRadius: 6, backgroundColor: theme.color.surface2 },
+  thumb: { width: '100%', height: '100%', borderRadius: theme.radius.sm, backgroundColor: theme.color.surface2 },
   thumbCornerTL: { position: 'absolute', top: -2, left: -2, width: 10, height: 10, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderColor: theme.color.gold },
   thumbCornerBR: { position: 'absolute', bottom: -2, right: -2, width: 10, height: 10, borderBottomWidth: 1.5, borderRightWidth: 1.5, borderColor: theme.color.gold },
   // Text column
   body: { flex: 1 },
-  title: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.cream },
-  meta: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.gold, marginTop: 3 },
+  title: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
+  meta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 3 },
 });

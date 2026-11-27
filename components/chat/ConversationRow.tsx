@@ -138,20 +138,20 @@ export function ConversationRow({ item, myUserId, onPress, onLongPress }: Props)
 const styles = StyleSheet.create({
   // Row and group avatar (50px circle, matching the 1:1 Avatar size)
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  groupAvatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  groupAvatar: { width: 50, height: 50, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   groupAvatarImage: { width: '100%', height: '100%' },
   // Text column: name/time line
   body: { flex: 1, gap: 3 },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   nameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  name: { flex: 1, fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.cream },
+  name: { flex: 1, fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
   // Muted, so a deleted account reads as inactive next to live chats.
   nameDeleted: { color: theme.color.muted, fontFamily: theme.font.bodyRegular },
-  time: { fontFamily: theme.font.mono, fontSize: 10, color: theme.color.muted, marginLeft: 8 },
+  time: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginLeft: 8 },
   // Preview line and unread badge
   bottomLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  preview: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
+  preview: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   previewUnread: { color: theme.color.cream, fontFamily: theme.font.body },
-  badge: { backgroundColor: theme.color.gold, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, marginLeft: 8 },
-  badgeText: { fontFamily: theme.font.body, fontSize: 10, color: theme.color.dusk },
+  badge: { backgroundColor: theme.color.gold, borderRadius: theme.radius.pill, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, marginLeft: 8 },
+  badgeText: { fontFamily: theme.font.body, fontSize: theme.type.micro, color: theme.color.dusk },
 });

@@ -53,6 +53,6 @@ export function PasswordInput(props: Props) {
 // Colors, fonts and radii come from theme tokens in constants/theme.ts.
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'center' },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, paddingRight: 44, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, paddingRight: 44, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   toggle: { position: 'absolute', right: 12, height: 24, width: 24, alignItems: 'center', justifyContent: 'center' },
 });

@@ -67,12 +67,12 @@ export default function About() {
 const styles = StyleSheet.create({
   // Top bar
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  topBarTitle: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
+  backBtn: { width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.glass, alignItems: 'center', justifyContent: 'center' },
+  topBarTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   // Body content
   container: { padding: 24, alignItems: 'center', marginTop: 40 },
-  wordmark: { fontFamily: theme.font.display, fontSize: 30, color: theme.color.gold },
-  tagline: { fontFamily: theme.font.displayItalic, fontSize: 15, color: theme.color.cream, textAlign: 'center', marginTop: 12 },
-  body: { fontFamily: theme.font.bodyRegular, fontSize: 14, color: theme.color.muted, textAlign: 'center', lineHeight: 21, marginTop: 20 },
-  version: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted, marginTop: 32 },
+  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.display, color: theme.color.gold },
+  tagline: { fontFamily: theme.font.displayItalic, fontSize: theme.type.body, color: theme.color.cream, textAlign: 'center', marginTop: 12 },
+  body: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.muted, textAlign: 'center', lineHeight: 21, marginTop: 20 },
+  version: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 32 },
 });

@@ -101,11 +101,11 @@ const styles = StyleSheet.create({
   row: { gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
   chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.color.surface2 },
   chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.cream },
+  chipText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
   chipTextSelected: { fontFamily: theme.font.body, color: theme.color.dusk },
   windowRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginTop: 8 },
   windowChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: theme.radius.lg },
   windowChipSelected: { backgroundColor: theme.color.goldBadgeTint },
-  windowText: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted },
+  windowText: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted },
   windowTextSelected: { color: theme.color.gold },
 });

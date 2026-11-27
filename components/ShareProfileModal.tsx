@@ -57,15 +57,15 @@ export function ShareProfileModal({ visible, onClose, userId, name }: { visible:
 }
 
 // Colors, fonts and radii come from theme tokens in constants/theme.ts.
-// The QR image's white background is a '#fff' literal rather than a token.
+// The QR image sits on theme.color.white so scanners read it reliably.
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 32 },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, alignItems: 'center', justifyContent: 'center', padding: 32 },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.md, padding: 24, alignItems: 'center', width: '100%', borderWidth: 1, borderColor: theme.color.surface2 },
-  heading: { fontFamily: theme.font.display, fontSize: 18, color: theme.color.cream, marginBottom: 16 },
-  qr: { width: 180, height: 180, borderRadius: 8, backgroundColor: '#fff' },
-  hint: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 14, textAlign: 'center' },
+  heading: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream, marginBottom: 16 },
+  qr: { width: 180, height: 180, borderRadius: theme.radius.tile, backgroundColor: theme.color.white },
+  hint: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 14, textAlign: 'center' },
   shareBtn: { marginTop: 18, backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 12, paddingHorizontal: 24 },
-  shareBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.dusk },
+  shareBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.dusk },
   closeBtn: { marginTop: 12 },
-  closeText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
+  closeText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
 });

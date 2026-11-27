@@ -124,13 +124,13 @@ const styles = StyleSheet.create({
   // Header
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 14 },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: theme.font.display, fontSize: 20, color: theme.color.cream },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream },
   // List rows; the 62px left offsets line the separator and button up with
   // the text column of ConversationRow (past its avatar).
   row: { gap: 8 },
   separator: { height: 1, backgroundColor: theme.color.surface2, marginLeft: 62, marginVertical: 4 },
-  unarchiveBtn: { alignSelf: 'flex-start', marginLeft: 62, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 14, paddingVertical: 5, paddingHorizontal: 12 },
-  unarchiveText: { fontFamily: theme.font.bodyRegular, fontSize: 11.5, color: theme.color.gold },
+  unarchiveBtn: { alignSelf: 'flex-start', marginLeft: 62, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 5, paddingHorizontal: 12 },
+  unarchiveText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.gold },
   // Empty state
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', padding: 40 },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
 });

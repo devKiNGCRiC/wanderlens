@@ -101,10 +101,10 @@ const styles = StyleSheet.create({
   container: { overflow: 'hidden', backgroundColor: theme.color.surface },
   single: { width: '100%' },
   counter: { position: 'absolute', top: 12, right: 12, backgroundColor: theme.color.photoScrim, borderRadius: theme.radius.lg, paddingHorizontal: 8, paddingVertical: 4 },
-  counterText: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.cream },
+  counterText: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.cream },
   // The dots sit on a scrim pill so they stay visible over snow, sky or sand.
   dotsRow: { position: 'absolute', bottom: 12, left: 0, right: 0, alignItems: 'center' },
   dots: { flexDirection: 'row', gap: 4, backgroundColor: theme.color.photoScrim, borderRadius: theme.radius.lg, paddingHorizontal: 8, paddingVertical: 4 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.color.dotInactive },
+  dot: { width: 6, height: 6, borderRadius: theme.radius.xs, backgroundColor: theme.color.dotInactive },
   dotActive: { backgroundColor: theme.color.gold, width: 16 },
 });

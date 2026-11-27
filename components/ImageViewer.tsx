@@ -91,7 +91,7 @@ export function ImageViewer({ visible, uri, onClose, onSaveStyled, styledLabel }
         <Pressable onPress={handleSaveRaw} disabled={!!saving} accessibilityLabel="Save photo" style={[styles.save, { right: 78 }]}>
           {saving === 'raw' ? <ActivityIndicator size="small" color={theme.color.gold} /> : <Ionicons name="download-outline" size={18} color={theme.color.gold} />}
         </Pressable>
-        <Pressable onPress={onClose} accessibilityLabel="Close" style={styles.close}><Ionicons name="close" size={20} color="#fff" /></Pressable>
+        <Pressable onPress={onClose} accessibilityLabel="Close" style={styles.close}><Ionicons name="close" size={20} color={theme.color.white} /></Pressable>
 
         {onSaveStyled && !!styledLabel && (
           <Text style={styles.hint}>{styledLabel}</Text>
@@ -105,9 +105,9 @@ export function ImageViewer({ visible, uri, onClose, onSaveStyled, styledLabel }
 // rather than constants/theme.ts tokens; the gold icon color does come
 // from the theme.
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdropDeep, alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '80%' },
-  save: { position: 'absolute', top: 50, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  close: { position: 'absolute', top: 50, right: 24, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  hint: { position: 'absolute', top: 98, right: 24, color: 'rgba(255,255,255,0.5)', fontSize: 9 },
+  save: { position: 'absolute', top: 50, width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.glassStrong, alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', top: 50, right: 24, width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.glassStrong, alignItems: 'center', justifyContent: 'center' },
+  hint: { position: 'absolute', top: 98, right: 24, color: theme.color.whiteDim, fontSize: theme.type.micro },
 });

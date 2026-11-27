@@ -66,6 +66,6 @@ export function DateField({ label, value, onChange, minimumDate }: Props) {
 // the field matches the look of the app's TextInputs.
 const styles = StyleSheet.create({
   field: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, borderWidth: 1, borderColor: theme.color.surface2, minHeight: 44, justifyContent: 'center' },
-  valueText: { color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15 },
-  placeholderText: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: 15 },
+  valueText: { color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body },
+  placeholderText: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body },
 });

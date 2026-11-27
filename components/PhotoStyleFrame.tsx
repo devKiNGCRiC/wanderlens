@@ -178,7 +178,7 @@ function buildStyles(size: number) {
 
     // Polaroid
     polaroidFrame: { backgroundColor: theme.color.cream, padding: size * 0.044, paddingBottom: size * 0.072, borderRadius: theme.radius.md, width: size * 1.0875 },
-    polaroidPhotoWrap: { width: size, height: size, borderRadius: 6, overflow: 'hidden', backgroundColor: theme.color.surface2 },
+    polaroidPhotoWrap: { width: size, height: size, borderRadius: theme.radius.sm, overflow: 'hidden', backgroundColor: theme.color.surface2 },
     polaroidCaption: { fontSize: size * 0.047, marginTop: size * 0.03, textAlign: 'center', color: theme.color.dusk },
 
     // Tinted styles (vintage, golden hour, blue hour, noir)
@@ -189,7 +189,7 @@ function buildStyles(size: number) {
 
     // Film retro
     filmFrame: { backgroundColor: theme.color.cream, padding: size * 0.0156, borderRadius: theme.radius.sm, width: size * 1.031 },
-    filmPhotoWrap: { width: size, height: size, borderRadius: 4, overflow: 'hidden', backgroundColor: theme.color.surface2 },
+    filmPhotoWrap: { width: size, height: size, borderRadius: theme.radius.sm, overflow: 'hidden', backgroundColor: theme.color.surface2 },
     filmDateStamp: { position: 'absolute', right: size * 0.025, bottom: size * 0.022, fontFamily: theme.font.mono, fontSize: size * 0.031, color: theme.color.ember },
     filmCaption: { fontSize: size * 0.028, marginTop: size * 0.019, textAlign: 'center', color: theme.color.dusk },
   });

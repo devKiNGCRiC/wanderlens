@@ -10,13 +10,14 @@
  * keyframe, four times.
  */
 import Animated from 'react-native-reanimated';
+import { theme } from '@/constants/theme';
 
 /** Renders the waving hand; plays its wave animation once on mount (4 cycles). */
 export function HelloWave() {
   return (
     <Animated.Text
       style={{
-        fontSize: 28,
+        fontSize: theme.type.display,
         lineHeight: 32,
         marginTop: -6,
         animationName: {

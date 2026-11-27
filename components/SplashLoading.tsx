@@ -32,7 +32,7 @@ export function SplashLoading() {
 // set anywhere here, on purpose (see the comment above the component).
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  wordmark: { fontSize: 30, fontWeight: '600', color: theme.color.gold, letterSpacing: 1 },
-  tagline: { fontSize: 12, color: theme.color.muted, letterSpacing: 2, marginTop: 6, textTransform: 'uppercase' },
+  wordmark: { fontSize: theme.type.display, fontWeight: '600', color: theme.color.gold, letterSpacing: 1 },
+  tagline: { fontSize: theme.type.caption, color: theme.color.muted, letterSpacing: 2, marginTop: 6, textTransform: 'uppercase' },
   spinner: { marginTop: 28 },
 });

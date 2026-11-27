@@ -43,10 +43,10 @@ export function TagInfoModal({ tag, onClose }: { tag: string | null; onClose: ()
 
 // Colors, fonts and radii come from theme tokens in constants/theme.ts.
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 32 },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, alignItems: 'center', justifyContent: 'center', padding: 32 },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.md, padding: 20, width: '100%', borderWidth: 1, borderColor: theme.color.surface2 },
-  tagName: { fontFamily: theme.font.display, fontSize: 18, color: theme.color.gold },
-  description: { fontFamily: theme.font.bodyRegular, fontSize: 14, color: theme.color.cream, marginTop: 10, lineHeight: 20 },
+  tagName: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.gold },
+  description: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream, marginTop: 10, lineHeight: 20 },
   closeBtn: { marginTop: 18, alignSelf: 'flex-end' },
-  closeText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted },
+  closeText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted },
 });

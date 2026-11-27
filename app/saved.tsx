@@ -101,7 +101,7 @@ export default function SavedScreen() {
 // Styles use colour, font and radius tokens from constants/theme.ts.
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', padding: 40 },
+  backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
 });

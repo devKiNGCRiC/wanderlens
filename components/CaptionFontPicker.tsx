@@ -55,8 +55,8 @@ export function CaptionFontPicker({ value, onChange }: Props) {
 // per chip inline because it differs per option.
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { color: theme.color.cream, fontSize: 13 },
+  chipText: { color: theme.color.cream, fontSize: theme.type.small },
   chipTextSelected: { color: theme.color.dusk },
 });

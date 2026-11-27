@@ -207,20 +207,20 @@ export default function CreateGroupScreen() {
 const styles = StyleSheet.create({
   // Layout, inputs and member chips
   container: { flex: 1, padding: 20 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: 14, marginBottom: 12 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: theme.type.body, marginBottom: 12 },
   chipRow: { gap: 8, paddingBottom: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.color.surface, borderRadius: 18, paddingVertical: 4, paddingHorizontal: 8, borderWidth: 1, borderColor: theme.color.surface2, maxWidth: 140 },
-  chipText: { fontFamily: theme.font.bodyRegular, fontSize: 11.5, color: theme.color.cream, flexShrink: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.color.surface, borderRadius: theme.radius.pill, paddingVertical: 4, paddingHorizontal: 8, borderWidth: 1, borderColor: theme.color.surface2, maxWidth: 140 },
+  chipText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.cream, flexShrink: 1 },
   // Search result rows and states
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  name: { fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.cream },
-  username: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.gold, marginTop: 2 },
+  name: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  username: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 2 },
   searchErrorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  searchErrorText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
-  searchRetryText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.gold },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
+  searchErrorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
+  searchRetryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
   // Pinned create button
   createBtn: { position: 'absolute', bottom: 24, left: 20, right: 20, backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 14, alignItems: 'center' },
   createBtnDisabled: { opacity: 0.6 },
-  createBtnText: { fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.dusk },
+  createBtnText: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.dusk },
 });

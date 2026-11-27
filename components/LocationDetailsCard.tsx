@@ -63,10 +63,10 @@ export function LocationDetailsCard({ lat, lng, details, name, onChangeName }: P
 const styles = StyleSheet.create({
   card: { marginTop: 12, padding: 12, borderRadius: theme.radius.sm, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.color.surface2 },
-  nameInput: { flex: 1, minHeight: 44, color: theme.color.cream, fontFamily: theme.font.body, fontSize: 15 },
+  nameInput: { flex: 1, minHeight: 44, color: theme.color.cream, fontFamily: theme.font.body, fontSize: theme.type.body },
   nameRowMissing: { borderBottomColor: theme.color.ember },
-  hint: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 8 },
+  hint: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 8 },
   hintMissing: { color: theme.color.ember },
-  meta: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.cream, marginTop: 8 },
-  metaMuted: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 8 },
+  meta: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.cream, marginTop: 8 },
+  metaMuted: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 8 },
 });

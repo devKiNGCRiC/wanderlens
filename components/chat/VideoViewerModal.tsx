@@ -84,7 +84,7 @@ export function VideoViewerModal({ visible, uri, onClose }: Props) {
           {saving ? <ActivityIndicator size="small" color={theme.color.gold} /> : <Ionicons name="download-outline" size={18} color={theme.color.gold} />}
         </Pressable>
         <Pressable onPress={onClose} accessibilityLabel="Close" style={[styles.iconBtn, { right: 24 }]}>
-          <Ionicons name="close" size={20} color="#fff" />
+          <Ionicons name="close" size={20} color={theme.color.white} />
         </Pressable>
       </View>
     </Modal>
@@ -94,7 +94,7 @@ export function VideoViewerModal({ visible, uri, onClose }: Props) {
 // Styles use design tokens from constants/theme.ts where colours are themed;
 // the near-black backdrop and translucent button fill are literal rgba values.
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdropDeep, alignItems: 'center', justifyContent: 'center' },
   video: { width: '100%', height: '70%' },
-  iconBtn: { position: 'absolute', top: 50, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { position: 'absolute', top: 50, width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.glassStrong, alignItems: 'center', justifyContent: 'center' },
 });

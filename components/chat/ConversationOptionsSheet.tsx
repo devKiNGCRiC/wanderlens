@@ -85,11 +85,11 @@ export function ConversationOptionsSheet({ visible, onClose, onSelect, isPinned,
 // Styles use design tokens from constants/theme.ts.
 const styles = StyleSheet.create({
   // Modal backdrop, sheet and drag-handle bar
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, justifyContent: 'flex-end' },
   sheet: { backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 34 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 16 },
+  handle: { width: 40, height: 4, borderRadius: theme.radius.xs, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 16 },
   // Option rows
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
-  rowText: { fontFamily: theme.font.bodyRegular, fontSize: 14.5, color: theme.color.cream },
+  rowText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream },
   rowTextDestructive: { color: theme.color.ember },
 });

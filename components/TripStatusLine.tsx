@@ -37,6 +37,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, alignSelf: 'flex-start' },
   // On a trip right now: a gold-tinted pill, so it stands out.
   rowNow: { backgroundColor: theme.color.goldBadgeTint, borderRadius: theme.radius.lg, paddingHorizontal: 12, paddingVertical: 4 },
-  text: { flexShrink: 1, fontFamily: theme.font.body, fontSize: 13, color: theme.color.cream },
+  text: { flexShrink: 1, fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
   textPast: { color: theme.color.muted, fontFamily: theme.font.bodyRegular },
 });

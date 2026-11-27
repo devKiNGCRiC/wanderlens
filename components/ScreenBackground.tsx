@@ -54,10 +54,9 @@ export function ScreenBackground({ children }: { children: React.ReactNode }) {
   // Styles are inline here rather than in a StyleSheet (the file has none).
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.dusk }}>
-      {/* Vertical sky gradient. The purple top and near-black bottom are hex
-          literals, not theme tokens. */}
+      {/* Vertical sky gradient: purple-black top, dusk middle, near-black bottom (theme.gradient.sky). */}
       <LinearGradient
-        colors={['#1B1530', theme.color.dusk, '#0F1119']}
+        colors={theme.gradient.sky}
         locations={[0, 0.5, 1]}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       />

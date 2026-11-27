@@ -57,11 +57,11 @@ export function CountryPicker({ visible, onClose, onSelect }: { visible: boolean
 // Colors, fonts and radii come from theme tokens in constants/theme.ts.
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.color.dusk, paddingTop: 60, paddingHorizontal: 20 },
-  heading: { fontFamily: theme.font.display, fontSize: 20, color: theme.color.cream, marginBottom: 16 },
+  heading: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream, marginBottom: 16 },
   search: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, borderWidth: 1, borderColor: theme.color.surface2, marginBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.color.surface2 },
-  flag: { fontSize: 22 },
-  countryName: { fontFamily: theme.font.bodyRegular, fontSize: 15, color: theme.color.cream },
+  flag: { fontSize: theme.type.h2 },
+  countryName: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream },
   closeBtn: { paddingVertical: 16, alignItems: 'center' },
   closeText: { fontFamily: theme.font.body, color: theme.color.muted },
 });

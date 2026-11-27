@@ -172,8 +172,8 @@ export default function PhotoStudio() {
 const styles = StyleSheet.create({
   // Top bar
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  topBarTitle: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
+  backBtn: { width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.glass, alignItems: 'center', justifyContent: 'center' },
+  topBarTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   // Content and photo-source buttons
   container: { flexGrow: 1, padding: 24, alignItems: 'center', paddingBottom: 60 },
   photoButtons: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 40 },
@@ -181,10 +181,10 @@ const styles = StyleSheet.create({
   photoBtnText: { color: theme.color.cream, fontFamily: theme.font.body },
   // Preview and style controls
   previewWrap: { marginTop: 24, alignItems: 'center' },
-  retake: { color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: 12, marginTop: 14, textAlign: 'center' },
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginTop: 28, marginBottom: 10, alignSelf: 'flex-start' },
-  captionInput: { width: '100%', backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  retake: { color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, marginTop: 14, textAlign: 'center' },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 28, marginBottom: 10, alignSelf: 'flex-start' },
+  captionInput: { width: '100%', backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   // Download button
   downloadBtn: { flexDirection: 'row', gap: 8, backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center', marginTop: 28 },
-  downloadBtnText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
+  downloadBtnText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
 });

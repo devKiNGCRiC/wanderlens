@@ -72,12 +72,12 @@ export function AttachMenu({ visible, onClose, options }: Props) {
 // translucent black is the one literal).
 const styles = StyleSheet.create({
   // Modal backdrop and sheet
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, justifyContent: 'flex-end' },
   sheet: { backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 34 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 18 },
+  handle: { width: 40, height: 4, borderRadius: theme.radius.xs, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 18 },
   // 3-column grid: each cell is a third of the row width
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '33.33%', alignItems: 'center', gap: 8, paddingVertical: 12 },
-  iconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  cellLabel: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.cream },
+  iconCircle: { width: 56, height: 56, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  cellLabel: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.cream },
 });

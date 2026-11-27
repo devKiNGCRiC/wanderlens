@@ -86,13 +86,13 @@ export function MessageActionSheet({ visible, onClose, onReply, onReact, showSav
 // Styles use design tokens from constants/theme.ts.
 const styles = StyleSheet.create({
   // Centred card over a dimmed backdrop
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 30 },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, alignItems: 'center', justifyContent: 'center', padding: 30 },
   sheet: { backgroundColor: theme.color.surface, borderRadius: theme.radius.lg, padding: 16, width: '100%', maxWidth: 320, borderWidth: 1, borderColor: theme.color.surface2 },
   // Emoji row
   emojiRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  emojiBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface2 },
-  emoji: { fontSize: 20 },
+  emojiBtn: { width: 40, height: 40, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface2 },
+  emoji: { fontSize: theme.type.h2 },
   // Action rows, separated by a top border
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.color.surface2 },
-  rowText: { fontFamily: theme.font.bodyRegular, fontSize: 14, color: theme.color.cream },
+  rowText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream },
 });

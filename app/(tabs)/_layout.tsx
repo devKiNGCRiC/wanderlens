@@ -85,7 +85,7 @@ export default function TabLayout() {
           title: 'Chat',
           tabBarIcon: ({ color, size }) => <Ionicons name="chatbubble-outline" size={size} color={color} />,
           tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
-          tabBarBadgeStyle: { backgroundColor: theme.color.ember, color: theme.color.cream, fontFamily: theme.font.body, fontSize: 10 },
+          tabBarBadgeStyle: { backgroundColor: theme.color.ember, color: theme.color.cream, fontFamily: theme.font.body, fontSize: theme.type.micro },
         }}
       />
       <Tabs.Screen

@@ -61,10 +61,10 @@ export function PolaroidGridItem({ photoUrl, caption, rotate = 0, photoCount = 1
 // rotated cream card inside it.
 const styles = StyleSheet.create({
   gridItem: { flex: 1 / 3, aspectRatio: 0.85, padding: 4 },
-  frame: { flex: 1, backgroundColor: theme.color.cream, borderRadius: 3, padding: 4, paddingBottom: 6, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  image: { flex: 1, borderRadius: 1 },
+  frame: { flex: 1, backgroundColor: theme.color.cream, borderRadius: theme.radius.xs, padding: 4, paddingBottom: 6, shadowColor: theme.color.shadow, shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  image: { flex: 1, borderRadius: theme.radius.xs },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface2 },
   stackBadge: { position: 'absolute', top: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: theme.color.photoScrim, borderRadius: theme.radius.sm, paddingHorizontal: 4, paddingVertical: 1 },
-  stackBadgeText: { fontFamily: theme.font.mono, fontSize: 9, color: theme.color.cream },
-  caption: { fontFamily: theme.font.displayItalic, fontSize: 8, color: theme.color.dusk, textAlign: 'center', marginTop: 3 },
+  stackBadgeText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.cream },
+  caption: { fontFamily: theme.font.displayItalic, fontSize: theme.type.micro, color: theme.color.dusk, textAlign: 'center', marginTop: 3 },
 });

@@ -19,6 +19,7 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { theme } from '@/constants/theme';
 
 /** Normal Text props plus per-scheme color overrides and a preset style name. */
 export type ThemedTextProps = TextProps & {
@@ -60,26 +61,26 @@ export function ThemedText({
 // tokens (the app's own components use tokens).
 const styles = StyleSheet.create({
   default: {
-    fontSize: 16,
+    fontSize: theme.type.title,
     lineHeight: 24,
   },
   defaultSemiBold: {
-    fontSize: 16,
+    fontSize: theme.type.title,
     lineHeight: 24,
     fontWeight: '600',
   },
   title: {
-    fontSize: 32,
+    fontSize: theme.type.jumbo,
     fontWeight: 'bold',
     lineHeight: 32,
   },
   subtitle: {
-    fontSize: 20,
+    fontSize: theme.type.h2,
     fontWeight: 'bold',
   },
   link: {
     lineHeight: 30,
-    fontSize: 16,
-    color: '#0a7ea4',
+    fontSize: theme.type.title,
+    color: theme.color.gold,
   },
 });

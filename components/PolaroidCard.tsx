@@ -37,13 +37,10 @@ export function PolaroidCard({ title, meta, distance, rotate = 0, photoUrl }: Pr
     </View>
   );
 }
-
-// Colors, fonts and radii mostly come from theme tokens in constants/theme.ts.
-// Exceptions: the black shadow color, and the metadata color '#8a7f6e',
-// which matches the `theme.color.polaroidMuted` token but is written as a literal.
+// Every color, font and radius comes from theme tokens in constants/theme.ts.
 const styles = StyleSheet.create({
-  frame: { backgroundColor: theme.color.cream, padding: 8, paddingBottom: 14, borderRadius: theme.radius.sm, width: 150, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
-  photo: { width: '100%', height: 128, borderRadius: 2, backgroundColor: theme.color.surface2 },
-  caption: { fontFamily: theme.font.displayItalic, fontSize: 13, color: theme.color.dusk, marginTop: 9, textAlign: 'center' },
-  metaLine: { fontFamily: theme.font.mono, fontSize: 9, color: '#8a7f6e', textAlign: 'center', marginTop: 2 },
+  frame: { backgroundColor: theme.color.cream, padding: 8, paddingBottom: 14, borderRadius: theme.radius.sm, width: 150, shadowColor: theme.color.shadow, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  photo: { width: '100%', height: 128, borderRadius: theme.radius.xs, backgroundColor: theme.color.surface2 },
+  caption: { fontFamily: theme.font.displayItalic, fontSize: theme.type.small, color: theme.color.dusk, marginTop: 9, textAlign: 'center' },
+  metaLine: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.polaroidMuted, textAlign: 'center', marginTop: 2 },
 });

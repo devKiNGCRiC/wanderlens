@@ -239,16 +239,16 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.color.dusk },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 12 },
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 10, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: 14 },
+  input: { flex: 1, backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 10, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: theme.type.body },
   // Result rows and photo thumbnails
   resultRow: { paddingVertical: 10 },
-  resultSender: { fontFamily: theme.font.body, fontSize: 11.5, color: theme.color.gold, marginBottom: 5 },
-  resultContent: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream, lineHeight: 18 },
-  resultTime: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted, marginTop: 6 },
+  resultSender: { fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold, marginBottom: 5 },
+  resultContent: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, lineHeight: 18 },
+  resultTime: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 6 },
   mediaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   thumb: { width: 44, height: 44, borderRadius: theme.radius.sm, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   thumbImage: { width: '100%', height: '100%' },
   // Separator and empty-state text
   separator: { height: 1, backgroundColor: theme.color.surface2 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
 });
