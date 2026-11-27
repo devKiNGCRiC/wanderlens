@@ -39,6 +39,7 @@ import { TripStatusLine } from '@/components/TripStatusLine';
 import { Button } from '@/components/Button';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { spotHref } from '@/lib/spotLinks';
 
 /** One of the user's own spots, as selected from the `spots` table for the grid. */
 // spot_photos is PostgREST's embedded count: one `{ count }` element (0 for spots posted before multi-photo).
@@ -135,7 +136,7 @@ export default function ProfileScreen() {
                   fallback, a scrim fading into the page, and the menu button. */}
               <View style={styles.banner}>
                 {profile?.banner_url ? (
-                  <Pressable onPress={() => setViewerUri(profile.banner_url)} style={StyleSheet.absoluteFill}>
+                  <Pressable accessibilityRole="imagebutton" accessibilityLabel="Your banner photo. View full screen" onPress={() => setViewerUri(profile.banner_url)} style={StyleSheet.absoluteFill}>
                     <Image source={{ uri: profile.banner_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Your banner photo" />
                   </Pressable>
                 ) : (
@@ -246,7 +247,7 @@ export default function ProfileScreen() {
           //   );
           // }}
           renderItem={({ item, index }) => (
-            <PolaroidGridItem photoUrl={item.photo_url} caption={item.title} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id } })} />
+            <PolaroidGridItem photoUrl={item.photo_url} caption={item.title} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push(spotHref(item.id, item.photo_url))} />
           )}
           ListEmptyComponent={
             loading ? null : loadError ? (

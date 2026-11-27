@@ -49,6 +49,7 @@ import { haptics } from '@/lib/haptics';
 import { matchReasons, tripOverlap } from '@/lib/matchReasons';
 import { formatDateRange, placeList } from '@/lib/tripStatus';
 import { useOpenChat } from '@/hooks/useConnection';
+import { spotHref } from '@/lib/spotLinks';
 
 // Segment tabs, in display order. `as const` makes each name a literal type,
 // so `Segment` below is the union 'Discover' | 'Trip' | 'Requests' | 'Connections'.
@@ -357,7 +358,7 @@ export default function ConnectScreen() {
           {item.latest_photo_url && item.latest_spot_id ? (
             <Pressable
               style={({ pressed }) => [styles.thumbWrap, pressed && styles.pressed]}
-              onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.latest_spot_id! } })}
+              onPress={() => router.push(spotHref(item.latest_spot_id!, item.latest_photo_url))}
               accessibilityRole="imagebutton"
               accessibilityLabel={`${name}'s latest spot`}
             >

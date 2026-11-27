@@ -197,13 +197,13 @@ export default function NoteEditor() {
       {/* Top bar: back (with discard check), title, delete (edit mode only)
           and Save, which is disabled while saving or when the title is blank. */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={handleBack} style={styles.backBtn}>
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
         </Pressable>
         <Text style={styles.heading} numberOfLines={1}>{isEditing ? 'Edit note' : 'New note'}</Text>
         <View style={styles.topBarActions}>
           {isEditing && (
-            <Pressable onPress={handleDelete} style={styles.backBtn} accessibilityLabel="Delete note">
+            <Pressable hitSlop={4} onPress={handleDelete} style={styles.backBtn} accessibilityLabel="Delete note">
               <Ionicons name="trash-outline" size={18} color={theme.color.ember} />
             </Pressable>
           )}

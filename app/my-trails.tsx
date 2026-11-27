@@ -90,7 +90,7 @@ export default function MyTrails() {
       {/* Hide the native modal header; this screen draws its own top bar. */}
       <Stack.Screen options={{ headerShown: false }} />
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
         </Pressable>
         <Text style={styles.heading}>My trails</Text>

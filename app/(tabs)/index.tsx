@@ -91,6 +91,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { spotHref } from "@/lib/spotLinks";
 
 /** One row from the nearby_spots RPC, shown as a polaroid in "Spots near you". */
 type NearbySpot = {
@@ -519,8 +520,7 @@ export default function FeedScreen() {
 
   // Navigation handlers for the cards, stable so React.memo can skip rows.
   const openSpot = useCallback(
-    (spotId: string) =>
-      router.push({ pathname: "/spot/[id]", params: { id: spotId } }),
+    (spotId: string, cover?: string | null) => router.push(spotHref(spotId, cover)),
     [router],
   );
   const openProfile = useCallback(
@@ -656,12 +656,7 @@ export default function FeedScreen() {
                   contentContainerStyle={styles.filmstrip}
                   renderItem={({ item, index }) => (
                     <Pressable
-                      onPress={() =>
-                        router.push({
-                          pathname: "/spot/[id]",
-                          params: { id: item.id },
-                        })
-                      }
+                      onPress={() => router.push(spotHref(item.id, item.photo_url))}
                       accessibilityRole="button"
                       accessibilityLabel={
                         item.best_time

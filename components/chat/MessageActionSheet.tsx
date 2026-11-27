@@ -52,7 +52,7 @@ export function MessageActionSheet({ visible, onClose, onReply, onReact, showSav
           {/* Quick-reaction emoji row */}
           <View style={styles.emojiRow}>
             {QUICK_EMOJI.map((emoji) => (
-              <Pressable key={emoji} onPress={() => { onReact(emoji); onClose(); }} style={styles.emojiBtn}>
+              <Pressable hitSlop={2} key={emoji} onPress={() => { onReact(emoji); onClose(); }} style={styles.emojiBtn}>
                 <Text style={styles.emoji}>{emoji}</Text>
               </Pressable>
             ))}

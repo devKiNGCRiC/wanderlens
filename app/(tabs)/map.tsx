@@ -61,6 +61,7 @@ import { haptics } from '@/lib/haptics';
 
 // Free vector map style from OpenFreeMap ("liberty" theme); no API key needed.
 import { OPENFREEMAP_STYLE } from '@/constants/map';
+import { spotHref } from '@/lib/spotLinks';
 
 // Bounds for the spot query radius. The minimum keeps a zoomed-in view from
 // asking for a tiny circle; the maximum caps how much a zoomed-out view
@@ -380,7 +381,7 @@ export default function MapScreen() {
             size="sm"
             haptic={false}
             style={styles.cardButton}
-            onPress={() => router.push({ pathname: '/spot/[id]', params: { id: selected.id } })}
+            onPress={() => router.push(spotHref(selected.id, selected.photo_url))}
             accessibilityLabel={`Open ${selected.title}`}
           />
         </Animated.View>

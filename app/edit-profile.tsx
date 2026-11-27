@@ -245,7 +245,7 @@ export default function EditProfile() {
         <Stack.Screen options={{ headerShown: false }} />
         {/* Top bar: back (discards changes), title, centring spacer. */}
         <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
         </Pressable>
         <Text style={styles.topBarTitle}>Edit profile</Text>

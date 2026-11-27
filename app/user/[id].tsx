@@ -42,6 +42,7 @@ import { PolaroidGridItem, rotationFor } from '@/components/PolaroidGridItem';
 import { flagEmoji, COUNTRIES } from '@/constants/countries';
 import { formatUserType } from '@/lib/formatUserType';
 import { TripStatusLine } from '@/components/TripStatusLine';
+import { spotHref } from '@/lib/spotLinks';
 
 /** A user's public profile row from the profiles table. */
 type PublicProfile = {
@@ -53,7 +54,7 @@ type PublicProfile = {
 };
 /** One of the user's spots, just enough to render a polaroid grid tile. */
 // spot_photos is PostgREST's embedded count: one `{ count }` element (0 for spots posted before multi-photo).
-type Spot = { id: string; photo_url: string | null; genre: string | null; spot_photos: { count: number }[] };
+type Spot = { id: string; title: string; photo_url: string | null; genre: string | null; spot_photos: { count: number }[] };
 /**
  * The connection between the viewer and this user.
  * status 'none' = no row; 'pending' = request waiting; 'accepted' = connected.
@@ -105,7 +106,7 @@ export default function PublicProfile() {
     }
     setLoadError(false);
     setProfile(profileData as PublicProfile);
-    const { data: spotsData } = await supabase.from('spots').select('id, photo_url, genre, spot_photos(count)').eq('created_by', id).order('created_at', { ascending: false });
+    const { data: spotsData } = await supabase.from('spots').select('id, title, photo_url, genre, spot_photos(count)').eq('created_by', id).order('created_at', { ascending: false });
     setSpots((spotsData as Spot[]) ?? []);
 
     // Relationship data depends on who is viewing, so only fetch it with a session.
@@ -254,10 +255,10 @@ export default function PublicProfile() {
             {/* Banner image (or warm gradient) with back and "..." menu buttons. */}
             <View style={styles.banner}>
               {profile.banner_url ? <Image source={{ uri: profile.banner_url }} style={StyleSheet.absoluteFill} /> : <LinearGradient colors={theme.gradient.sunsetBannerFade} style={StyleSheet.absoluteFill} />}
-              <Pressable onPress={() => router.back()} style={[styles.backBtn, { top: insets.top + 10 }]}>
+              <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={[styles.backBtn, { top: insets.top + 10 }]}>
                 <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
               </Pressable>
-              <Pressable onPress={openMenu} style={[styles.menuBtn, { top: insets.top + 10 }]}>
+              <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="More: block or report" onPress={openMenu} style={[styles.menuBtn, { top: insets.top + 10 }]}>
                 <Ionicons name="ellipsis-horizontal" size={20} color={theme.color.cream} />
               </Pressable>
             </View>
@@ -308,7 +309,7 @@ export default function PublicProfile() {
               {conn.status === 'accepted' && (
                 <View style={styles.respondRow}>
                   <View style={[styles.connectedBtn, { flex: 1 }]}><Ionicons name="checkmark" size={14} color={theme.color.gold} /><Text style={styles.connectedBtnText}>Connected</Text></View>
-                  <Pressable onPress={removeConnection} style={styles.removeBtn}><Ionicons name="person-remove-outline" size={18} color={theme.color.ember} /></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Remove connection" onPress={removeConnection} style={styles.removeBtn}><Ionicons name="person-remove-outline" size={18} color={theme.color.ember} /></Pressable>
                 </View>
               )}
 
@@ -333,7 +334,7 @@ export default function PublicProfile() {
           </View>
         }
         renderItem={({ item, index }) => (
-          <PolaroidGridItem photoUrl={item.photo_url} caption={item.genre} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id } })} />
+          <PolaroidGridItem photoUrl={item.photo_url} caption={item.title} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push(spotHref(item.id, item.photo_url))} />
         )}
       />
       {/* Full-screen avatar viewer. */}

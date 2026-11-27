@@ -44,7 +44,8 @@ type Props = {
   isSaved: boolean;
   onLike: (post: FeedPost) => void;
   onSave: (spotId: string) => void;
-  onOpenSpot: (spotId: string) => void;
+  // `cover`: the photo URL that was tapped, carried into Spot detail.
+  onOpenSpot: (spotId: string, cover?: string | null) => void;
   onOpenProfile: (userId: string) => void;
   onOpenLikers: (spotId: string) => void;
 };
@@ -78,7 +79,7 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
       </Pressable>
 
       {/* Swipe through a multi-photo post; a tap opens the spot, a double tap likes it. */}
-      <PhotoCarousel photos={carouselPhotos} height={320} style={styles.image} label={post.title} onPress={() => onOpenSpot(post.id)} onDoubleTap={() => { if (!isLiked) onLike(post); else haptics.toggle(); }} />
+      <PhotoCarousel photos={carouselPhotos} height={320} style={styles.image} label={post.title} onPress={(i) => onOpenSpot(post.id, carouselPhotos[i]?.photo_url)} onDoubleTap={() => { if (!isLiked) onLike(post); else haptics.toggle(); }} />
 
       {/* Icons sit at their natural spacing; hitSlop grows each tap area to ~44pt without widening the gaps. */}
       <View style={styles.actionsRow}>
@@ -86,7 +87,7 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
           <Pressable onPress={() => onLike(post)} hitSlop={11} accessibilityRole="button" accessibilityState={{ selected: isLiked }} accessibilityLabel={isLiked ? 'Unlike' : 'Like'}>
             <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={23} color={isLiked ? theme.color.ember : theme.color.cream} />
           </Pressable>
-          <Pressable onPress={() => onOpenSpot(post.id)} hitSlop={11} accessibilityRole="button" accessibilityLabel="Comments">
+          <Pressable onPress={() => onOpenSpot(post.id, carouselPhotos[0]?.photo_url)} hitSlop={11} accessibilityRole="button" accessibilityLabel="Comments">
             <Ionicons name="chatbubble-outline" size={21} color={theme.color.cream} />
           </Pressable>
         </View>
@@ -111,7 +112,7 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
           <Text style={styles.captionLine} numberOfLines={3}><Text style={styles.captionUsername}>{name} </Text>{post.title}</Text>
         )}
         {post.comment_count > 0 && (
-          <Pressable onPress={() => onOpenSpot(post.id)} hitSlop={{ top: 4, bottom: 8 }}>
+          <Pressable onPress={() => onOpenSpot(post.id, carouselPhotos[0]?.photo_url)} hitSlop={{ top: 4, bottom: 8 }}>
             <Text style={styles.viewComments}>View all {post.comment_count} comments</Text>
           </Pressable>
         )}

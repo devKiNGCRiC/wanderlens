@@ -83,7 +83,7 @@ export default function ArchivedScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       {/* Custom header: back chevron + "Archived" title, padded below the status bar. */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
         </Pressable>
         <Text style={styles.title}>Archived</Text>

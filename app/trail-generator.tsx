@@ -143,7 +143,7 @@ export default function TrailGenerator() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20, paddingBottom: 60 }}>
         {/* Header row: back, eyebrow label, and a shortcut to saved trails. */}
         <View style={styles.headerRow}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}><Ionicons name="chevron-back" size={20} color={theme.color.cream} /></Pressable>
+          <Pressable hitSlop={5} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}><Ionicons name="chevron-back" size={20} color={theme.color.cream} /></Pressable>
           <Text style={styles.eyebrow}>AI PHOTO-TRAIL</Text>
           <Pressable onPress={() => router.push('/my-trails')} style={styles.myTrailsBtn}>
             <Ionicons name="bookmark-outline" size={14} color={theme.color.gold} />

@@ -27,6 +27,7 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { PolaroidGridItem, rotationFor } from '@/components/PolaroidGridItem';
 import { PolaroidGridSkeleton } from '@/components/skeletons/PolaroidGridSkeleton';
 import { fetchSpotPhotos } from '@/lib/spotPhotos';
+import { spotHref } from '@/lib/spotLinks';
 
 /** One row returned by the `get_saved_spots` RPC: just enough to draw a grid card. */
 type SavedSpot = { id: string; title: string; photo_url: string | null; genre: string | null };
@@ -73,7 +74,7 @@ export default function SavedScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       {/* Top bar: back button, title, and a 36pt spacer to keep the title centred. */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
         </Pressable>
         <Text style={styles.heading}>Saved</Text>
@@ -89,7 +90,7 @@ export default function SavedScreen() {
         numColumns={3}
         contentContainerStyle={{ padding: 3, paddingBottom: 40 }}
         renderItem={({ item, index }) => (
-          <PolaroidGridItem photoUrl={item.photo_url} caption={item.genre} rotate={rotationFor(index)} photoCount={photoCounts.get(item.id) ?? 1} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id } })} />
+          <PolaroidGridItem photoUrl={item.photo_url} caption={item.title} rotate={rotationFor(index)} photoCount={photoCounts.get(item.id) ?? 1} onPress={() => router.push(spotHref(item.id, item.photo_url))} />
         )}
         ListHeaderComponent={loading ? <PolaroidGridSkeleton /> : null}
         ListEmptyComponent={!loading ? <Text style={styles.emptyText}>Nothing saved yet — tap the bookmark icon on any spot to save it here.</Text> : null}

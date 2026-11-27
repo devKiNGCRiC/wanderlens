@@ -99,11 +99,11 @@ export default function Notes() {
       <Stack.Screen options={{ headerShown: false }} />
       {/* Top bar: back, title, and "+" to create a new note. */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
         </Pressable>
         <Text style={styles.heading}>Notes</Text>
-        <Pressable onPress={() => router.push('/note-editor')} style={styles.addBtn} accessibilityLabel="New note">
+        <Pressable hitSlop={4} onPress={() => router.push('/note-editor')} style={styles.addBtn} accessibilityLabel="New note">
           <Ionicons name="add" size={22} color={theme.color.dusk} />
         </Pressable>
       </View>

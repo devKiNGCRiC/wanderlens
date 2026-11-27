@@ -99,7 +99,9 @@ function groupComments(rows: CommentRow[]) {
 export default function SpotDetail() {
   const toast = useToast();
   // `id` is the spot id from the URL.
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `cover`: optional URL of the photo that was tapped to get here, shown
+  // in the loading state so the photo carries over (see SpotDetailSkeleton).
+  const { id, cover } = useLocalSearchParams<{ id: string; cover?: string }>();
   const router = useRouter();
   const { session } = useAuth();
   const insets = useSafeAreaInsets();
@@ -387,7 +389,7 @@ export default function SpotDetail() {
     return (
       <ScreenBackground>
         <Stack.Screen options={{ headerShown: false }} />
-        <SpotDetailSkeleton />
+        <SpotDetailSkeleton coverUri={cover} />
       </ScreenBackground>
     );
   }
@@ -520,13 +522,13 @@ export default function SpotDetail() {
               <Ionicons name="chatbubble-outline" size={20} color={theme.color.cream} />
               <Text style={styles.actionText}>{comments.length}</Text>
             </View>
-            <Pressable onPress={handleShare} style={styles.actionBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share this spot" onPress={handleShare} style={styles.actionBtn}>
               <Ionicons name="share-outline" size={20} color={theme.color.cream} />
             </Pressable>
-            <Pressable onPress={() => router.push({ pathname: '/new-message', params: { shareSpotId: spot.id } })} style={styles.actionBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Send this spot in a message" onPress={() => router.push({ pathname: '/new-message', params: { shareSpotId: spot.id } })} style={styles.actionBtn}>
               <Ionicons name="paper-plane-outline" size={19} color={theme.color.cream} />
             </Pressable>
-            <Pressable onPress={toggleSave} style={styles.actionBtn}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? 'Unsave this spot' : 'Save this spot'} onPress={toggleSave} style={styles.actionBtn}>
               <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={20} color={saved ? theme.color.gold : theme.color.cream} />
             </Pressable>
             <Pressable onPress={viewOnMap} style={[styles.actionBtn, { marginLeft: 'auto' }]}>
@@ -681,7 +683,7 @@ export default function SpotDetail() {
       {/* Comment composer pinned at the bottom, padded for the device's safe-area inset. */}
       <View style={[styles.commentInputRow, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <TextInput style={styles.commentInput} placeholder={replyingTo ? `Reply to ${replyingTo.handle}...` : 'Add a comment...'} placeholderTextColor={theme.color.muted} value={commentText} onChangeText={setCommentText} />
-        <Pressable onPress={submitComment} style={styles.sendBtn}><Ionicons name="send" size={17} color={theme.color.dusk} /></Pressable>
+        <Pressable hitSlop={3} accessibilityRole="button" accessibilityLabel="Post comment" onPress={submitComment} style={styles.sendBtn}><Ionicons name="send" size={17} color={theme.color.dusk} /></Pressable>
       </View>
 
       {/* Full-screen photo viewer, showing the styled version when one exists. */}

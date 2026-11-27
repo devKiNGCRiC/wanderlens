@@ -452,7 +452,7 @@ export default function GroupInfoScreen() {
                 <Text style={styles.sectionLabel}>Shared photos</Text>
                 <View style={styles.photoGrid}>
                   {photos.map((p) => (
-                    <Pressable key={p.media_path} onPress={() => p.media_url && setViewerUri(p.media_url)} style={styles.photoCell}>
+                    <Pressable accessibilityRole="imagebutton" accessibilityLabel="Shared photo. View full screen" key={p.media_path} onPress={() => p.media_url && setViewerUri(p.media_url)} style={styles.photoCell}>
                       {p.media_url && <Image source={{ uri: p.media_url }} style={styles.photoCellImage} />}
                     </Pressable>
                   ))}
