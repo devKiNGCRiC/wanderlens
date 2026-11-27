@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: theme.color.surface2, backgroundColor: theme.color.dusk, alignItems: 'flex-end' },
   attachBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   recordIndicator: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 4 },
-  recordDot: { width: 9, height: 9, borderRadius: theme.radius.sm, backgroundColor: theme.color.ember },
+  recordDot: { width: 9, height: 9, borderRadius: theme.radius.pill, backgroundColor: theme.color.ember },
   recordTimer: { fontFamily: theme.font.mono, fontSize: theme.type.small, color: theme.color.cream },
   input: { flex: 1, minWidth: 70, maxHeight: 110, backgroundColor: theme.color.surface, borderRadius: theme.radius.lg, paddingHorizontal: 16, paddingVertical: 10, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, borderWidth: 1, borderColor: theme.color.surface2 },
   sendBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 44, height: 44, borderRadius: theme.radius.pill, paddingHorizontal: 10, backgroundColor: theme.color.gold, justifyContent: 'center' },

@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
   voiceTrack: { flex: 1, height: 20, justifyContent: 'center' },
   voiceTrackLine: { position: 'absolute', left: 6, right: 6, height: 3, borderRadius: theme.radius.xs, backgroundColor: theme.color.surface2 },
   voiceTrackFill: { position: 'absolute', left: 6, height: 3, borderRadius: theme.radius.xs, backgroundColor: theme.color.gold },
-  voiceReelDot: { position: 'absolute', left: 0, width: 10, height: 10, borderRadius: theme.radius.sm, backgroundColor: theme.color.surface2 },
+  voiceReelDot: { position: 'absolute', left: 0, width: 10, height: 10, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface2 },
   voiceReelDotRight: { left: undefined, right: 0 },
   voiceDuration: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted },
   // Document card
