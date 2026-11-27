@@ -46,7 +46,7 @@ React state in a loop. Reanimated must stay imported at the top of
 ## Touch and feedback
 
 `Pressable` over `TouchableOpacity` for new code. This app uses `expo-haptics` —
-match the existing haptic weight on primary actions (see `haptic-tab.tsx`).
+use `lib/haptics.ts` (tap / toggle / success / warning / error), which also works on Android, rather than calling expo-haptics directly.
 
 ## Platform and safety
 

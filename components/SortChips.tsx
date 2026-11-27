@@ -8,7 +8,7 @@
  * in FilterSheet and combines with any sort.
  */
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { haptics } from '@/lib/haptics';
 import { theme } from '@/constants/theme';
 
 export type FeedSort = 'for_you' | 'recent' | 'nearby' | 'liked' | 'discussed';
@@ -41,16 +41,16 @@ type Props = {
 };
 
 export function SortChips({ sort, window, onChangeSort, onChangeWindow }: Props) {
-  // A light tick, the same weight as the tab bar (haptic-tab.tsx); skipped
+  // A light tick, the same as the tab bar (lib/haptics.ts tap); skipped
   // when the chip is already selected so a re-tap isn't a fake action.
   function pickSort(next: FeedSort) {
     if (next === sort) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptics.tap();
     onChangeSort(next);
   }
   function pickWindow(next: FeedWindow) {
     if (next === window) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptics.tap();
     onChangeWindow(next);
   }
 
