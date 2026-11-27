@@ -24,7 +24,9 @@
  *   excludeDeletedProfiles (lib/profiles.ts).
  */
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, Image, Pressable, FlatList, StyleSheet, Alert } from 'react-native';
+import { View, Text, Pressable, FlatList, StyleSheet, Alert, RefreshControl } from 'react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -34,6 +36,16 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { formatUserType } from '@/lib/formatUserType';
 import { excludeDeletedProfiles } from '@/lib/profiles';
 import { PersonCardSkeletonList } from '@/components/skeletons/PersonCardSkeleton';
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { ShareProfileModal } from '@/components/ShareProfileModal';
+import { useToast } from '@/context/ToastProvider';
+import { friendlyError } from '@/lib/friendlyError';
+import { haptics } from '@/lib/haptics';
 
 // Segment tabs, in display order. `as const` makes each name a literal type,
 // so `Segment` below is the union 'Discover' | 'Trip' | 'Requests' | 'Connections'.
@@ -72,6 +84,8 @@ function handleOf(p: { username?: string | null; full_name?: string | null }) {
 export default function ConnectScreen() {
   const router = useRouter();
   const { session, profile } = useAuth();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
   const { segment: paramSegment } = useLocalSearchParams<{ segment?: string }>();
   const [segment, setSegment] = useState<Segment>('Discover');
 
@@ -97,16 +111,25 @@ export default function ConnectScreen() {
   // while the chip still showed the chosen genre. The ref is always current.
   const genreRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // True once the first load finished: later reloads skip the skeletons.
+  const hasLoadedRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // The Discover RPC failed: show an error state with Retry instead of "no one here".
+  const [discoverError, setDiscoverError] = useState(false);
+  // Id of the person / request whose button is waiting on the network (spinner).
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [shareVisible, setShareVisible] = useState(false);
 
   /**
    * Discover list: calls the discover_people RPC (optionally filtered by
    * genre), which already includes each person's connection status and
-   * latest spot photo, then drops deleted accounts. On error the list is
-   * left unchanged.
+   * latest spot photo, then drops deleted accounts. On error the list shows
+   * an error state with Retry.
    */
   async function loadDiscover(genre: string | null) {
     const { data, error } = await supabase.rpc('discover_people', { search_genre: genre });
-    if (error || !data) return;
+    if (error || !data) { setDiscoverError(true); return; }
+    setDiscoverError(false);
     setPeople(await excludeDeletedProfiles(data as Person[]));
   }
   /**
@@ -191,16 +214,29 @@ export default function ConnectScreen() {
     setConnections((data as any) ?? []);
   }
 
-  // Reload all four lists in parallel whenever the tab gains focus. The
-  // tab stays mounted between visits, so useEffect alone would show stale
-  // data. Re-subscribes when the session or the viewer's trip changes.
-  useFocusEffect(useCallback(() => {
-    (async () => {
-      setLoading(true);
-      await Promise.all([loadDiscover(genreRef.current), loadTripMatches(), loadRequests(), loadConnections()]);
-      setLoading(false);
-    })();
-  }, [session, profile?.trip_destinations, profile?.trip_start_date, profile?.trip_end_date]));
+  /**
+   * Reloads all four lists in parallel. Skeletons show only on the first
+   * load; later focus visits and pull-to-refresh update the lists in place,
+   * so returning to the tab doesn't flash placeholder cards over real ones.
+   */
+  const loadAll = useCallback(async () => {
+    if (!hasLoadedRef.current) setLoading(true);
+    await Promise.all([loadDiscover(genreRef.current), loadTripMatches(), loadRequests(), loadConnections()]);
+    hasLoadedRef.current = true;
+    setLoading(false);
+  // The loaders read session/profile at call time; these deps are what they depend on.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, profile?.trip_destinations, profile?.trip_start_date, profile?.trip_end_date]);
+
+  // Reload whenever the tab gains focus: the tab stays mounted between
+  // visits, so useEffect alone would show stale data.
+  useFocusEffect(useCallback(() => { loadAll(); }, [loadAll]));
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  }
 
   /**
    * Sends a connection request by inserting a `connections` row. After the
@@ -208,14 +244,19 @@ export default function ConnectScreen() {
    * id, needed for cancel) in both the Discover and Trip lists, since the
    * same person can appear in both.
    */
-  async function sendRequest(recipientId: string) {
+  async function sendRequest(person: Person) {
     if (!session) return;
-    const { data, error } = await supabase.from('connections').insert({ requester_id: session.user.id, recipient_id: recipientId }).select('id').single();
-    if (!error && data) {
-      const patch = (p: Person) => (p.id === recipientId ? { ...p, connection_status: 'pending', is_requester: true, connection_id: data.id } : p);
-      setPeople((prev) => prev.map(patch));
-      setTripMatches((prev) => prev.map(patch));
+    setBusyId(person.id);
+    const { data, error } = await supabase.from('connections').insert({ requester_id: session.user.id, recipient_id: person.id }).select('id').single();
+    setBusyId(null);
+    if (error || !data) {
+      toast.error(friendlyError(error, "Couldn't send the request. Try again."));
+      return;
     }
+    const patch = (p: Person) => (p.id === person.id ? { ...p, connection_status: 'pending', is_requester: true, connection_id: data.id } : p);
+    setPeople((prev) => prev.map(patch));
+    setTripMatches((prev) => prev.map(patch));
+    toast.success(`Request sent to ${handleOf(person)}.`);
   }
   /**
    * Withdraws a request the viewer sent: optimistically resets the person
@@ -223,12 +264,13 @@ export default function ConnectScreen() {
    * lists are reloaded from the server so the button shows the real status.
    */
   async function cancelRequest(connectionId: string, personId: string) {
+    haptics.toggle();
     const patch = (p: Person) => (p.id === personId ? { ...p, connection_status: 'none', connection_id: null } : p);
     setPeople((prev) => prev.map(patch));
     setTripMatches((prev) => prev.map(patch));
     const { error } = await supabase.from('connections').delete().eq('id', connectionId);
     if (error) {
-      Alert.alert('Could not cancel request', 'Check your connection and try again.');
+      toast.error(friendlyError(error, "Couldn't cancel the request. Try again."));
       loadDiscover(genreRef.current); loadTripMatches();
     }
   }
@@ -238,26 +280,32 @@ export default function ConnectScreen() {
    * of them. The refetches are fired without awaiting. They run even when the
    * write fails, so the lists always show what the server actually holds.
    */
-  async function respondToRequest(id: string, accept: boolean) {
+  async function respondToRequest(row: ConnectionRow, accept: boolean) {
+    setBusyId(row.id);
     const { error } = accept
-      ? await supabase.from('connections').update({ status: 'accepted' }).eq('id', id)
-      : await supabase.from('connections').delete().eq('id', id);
-    if (error) Alert.alert(accept ? 'Could not accept request' : 'Could not decline request', 'Check your connection and try again.');
+      ? await supabase.from('connections').update({ status: 'accepted' }).eq('id', row.id)
+      : await supabase.from('connections').delete().eq('id', row.id);
+    setBusyId(null);
+    if (error) toast.error(friendlyError(error, accept ? "Couldn't accept the request. Try again." : "Couldn't decline the request. Try again."));
+    else if (accept) toast.success(`You're connected with ${handleOf(row.requester || {})}.`);
     loadRequests(); loadConnections(); loadDiscover(genreRef.current); loadTripMatches();
   }
   /** Confirms, then deletes an accepted connection and refetches the affected lists. */
-  function removeConnection(id: string) {
-    Alert.alert('Remove connection?', undefined, [
+  function removeConnection(id: string, name: string) {
+    Alert.alert(`Remove ${name}?`, "You'll need to send a new request to connect again.", [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: async () => {
+        haptics.warning();
         const { error } = await supabase.from('connections').delete().eq('id', id);
-        if (error) Alert.alert('Could not remove connection', 'Check your connection and try again.');
+        if (error) toast.error(friendlyError(error, "Couldn't remove the connection. Try again."));
         loadConnections(); loadDiscover(genreRef.current); loadTripMatches();
       } },
     ]);
   }
   /** Genre chip tap: store the choice and reload Discover with it (null = All). */
   function applyGenreFilter(g: string | null) { genreRef.current = g; setGenreFilter(g); loadDiscover(g); }
+
+  const openProfile = (id: string) => router.push({ pathname: '/user/[id]', params: { id } });
 
   // Shared by Discover and Trip — same row shape, same connection actions.
   /**
@@ -267,6 +315,7 @@ export default function ConnectScreen() {
    */
   function renderPersonCard(item: Person) {
     const typeLabel = formatUserType(item.user_type);
+    const name = handleOf(item);
     // Action button by state:
     //   none                    -> Connect (send request)
     //   pending, viewer sent it -> Cancel request
@@ -275,37 +324,53 @@ export default function ConnectScreen() {
     return (
       <View style={styles.personCard}>
         <View style={styles.cardTopRow}>
-          <Pressable style={styles.personInfo} onPress={() => router.push({ pathname: '/user/[id]', params: { id: item.id } })}>
-            <View style={styles.avatarRing}>
-              <View style={styles.avatar}>
-                {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{handleOf(item).charAt(0).toUpperCase()}</Text>}
-              </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.personName}>{handleOf(item)}</Text>
-              <Text style={styles.personMeta}>{[typeLabel, item.photography_genres?.[0]].filter(Boolean).join(' · ')}</Text>
-              {item.home_city && <Text style={styles.personCity}>📍 {item.home_city}</Text>}
+          <Pressable
+            style={({ pressed }) => [styles.personInfo, pressed && styles.pressed]}
+            onPress={() => openProfile(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`${name}${typeLabel ? `, ${typeLabel}` : ''}${item.home_city ? `, from ${item.home_city}` : ''}. Open profile`}
+          >
+            <Avatar uri={item.avatar_url} label={name} size={42} ring />
+            <View style={styles.flex}>
+              <Text style={styles.personName} numberOfLines={1}>{name}</Text>
+              {!!(typeLabel || item.photography_genres?.[0]) && (
+                <Text style={styles.personMeta} numberOfLines={1}>{[typeLabel, item.photography_genres?.[0]].filter(Boolean).join(' · ')}</Text>
+              )}
+              {item.home_city && (
+                <View style={styles.cityRow}>
+                  <Ionicons name="location-outline" size={12} color={theme.color.muted} />
+                  <Text style={styles.personCity} numberOfLines={1}>{item.home_city}</Text>
+                </View>
+              )}
             </View>
           </Pressable>
           {item.latest_photo_url && item.latest_spot_id ? (
-            <Pressable style={styles.thumbWrap} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.latest_spot_id! } })}>
-              <Image source={{ uri: item.latest_photo_url }} style={styles.thumb} />
+            <Pressable
+              style={({ pressed }) => [styles.thumbWrap, pressed && styles.pressed]}
+              onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.latest_spot_id! } })}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`${name}'s latest spot`}
+            >
+              <Image source={{ uri: item.latest_photo_url }} style={styles.thumb} contentFit="cover" recyclingKey={item.latest_photo_url} />
               <View style={styles.thumbCornerTL} /><View style={styles.thumbCornerBR} />
             </Pressable>
           ) : null}
         </View>
 
         {item.connection_status === 'none' && (
-          <Pressable onPress={() => sendRequest(item.id)} style={styles.connectBtn}><Text style={styles.connectBtnText}>Connect</Text></Pressable>
+          <Button label="Connect" icon="person-add-outline" size="sm" style={styles.cardAction} loading={busyId === item.id} onPress={() => sendRequest(item)} accessibilityLabel={`Connect with ${name}`} />
         )}
         {item.connection_status === 'pending' && item.is_requester && (
-          <Pressable onPress={() => item.connection_id && cancelRequest(item.connection_id, item.id)} style={styles.pendingBtn}><Text style={styles.pendingBtnText}>Cancel request</Text></Pressable>
+          <Button label="Request sent · Cancel" variant="ghost" size="sm" style={styles.cardAction} haptic={false} onPress={() => item.connection_id && cancelRequest(item.connection_id, item.id)} accessibilityLabel={`Cancel your request to ${name}`} />
         )}
         {item.connection_status === 'pending' && !item.is_requester && (
-          <Pressable onPress={() => setSegment('Requests')} style={styles.connectBtn}><Text style={styles.connectBtnText}>Respond</Text></Pressable>
+          <Button label="Respond to request" variant="secondary" size="sm" style={styles.cardAction} onPress={() => setSegment('Requests')} />
         )}
         {item.connection_status === 'accepted' && (
-          <View style={styles.connectedBtn}><Ionicons name="checkmark" size={13} color={theme.color.gold} /><Text style={styles.connectedBtnText}>Connected</Text></View>
+          <View style={styles.connectedPill} accessibilityLabel={`Connected with ${name}`}>
+            <Ionicons name="checkmark" size={14} color={theme.color.gold} />
+            <Text style={styles.connectedText}>Connected</Text>
+          </View>
         )}
       </View>
     );
@@ -314,156 +379,163 @@ export default function ConnectScreen() {
   // Whether the viewer has a complete trip; picks the Trip empty-state message.
   const hasTrip = !!(profile?.trip_destinations?.length && profile?.trip_start_date && profile?.trip_end_date);
 
+  const refresh = (
+    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.color.gold} colors={[theme.color.gold]} progressBackgroundColor={theme.color.surface} />
+  );
+  const listStyle = styles.list;
+
   return (
     <ScreenBackground>
       {/* Header: title and the segmented control. Requests shows a count badge. */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Connect</Text>
-        <View style={styles.segments}>
-          {SEGMENTS.map((s) => (
-            <Pressable key={s} onPress={() => setSegment(s)} style={[styles.segment, segment === s && styles.segmentActive]}>
-              <Text style={[styles.segmentText, segment === s && styles.segmentTextActive]}>{s}</Text>
-              {s === 'Requests' && requests.length > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{requests.length}</Text></View>}
-            </Pressable>
-          ))}
-        </View>
+      <View style={[styles.header, { paddingTop: insets.top + theme.space[4] }]}>
+        <Text style={styles.title} accessibilityRole="header">Connect</Text>
+        <SegmentedControl
+          segments={SEGMENTS.map((s) => ({ key: s, label: s, badge: s === 'Requests' ? requests.length : 0 }))}
+          value={segment}
+          onChange={setSegment}
+        />
       </View>
 
-      {/* Body: skeletons while loading, otherwise one FlatList per segment
+      {/* Body: skeletons on first load, otherwise one FlatList per segment
           (Discover, Trip, Requests, Connections, in that order below). */}
       {loading ? (
-        <View style={{ padding: 20 }}><PersonCardSkeletonList /></View>
+        <View style={styles.skeletonWrap}><PersonCardSkeletonList /></View>
       ) : segment === 'Discover' ? (
         <FlatList
-          data={people}
+          data={discoverError ? [] : people}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 20, paddingBottom: 110 }}
+          contentContainerStyle={listStyle}
+          refreshControl={refresh}
           ListHeaderComponent={
             <FlatList
               horizontal showsHorizontalScrollIndicator={false} data={['All', ...GENRE_FILTERS]} keyExtractor={(i) => i}
-              contentContainerStyle={{ gap: 8, paddingBottom: 18 }}
+              contentContainerStyle={styles.chipRow}
               renderItem={({ item }) => (
-                <Pressable onPress={() => applyGenreFilter(item === 'All' ? null : item)} style={[styles.filterChip, (genreFilter === item || (item === 'All' && !genreFilter)) && styles.filterChipActive]}>
-                  <Text style={[styles.filterChipText, (genreFilter === item || (item === 'All' && !genreFilter)) && styles.filterChipTextActive]}>{item}</Text>
-                </Pressable>
+                <Chip label={item} selected={genreFilter === item || (item === 'All' && !genreFilter)} onPress={() => applyGenreFilter(item === 'All' ? null : item)} />
               )}
             />
           }
           renderItem={({ item }) => renderPersonCard(item)}
-          ListEmptyComponent={<Text style={styles.emptyText}>No one else here yet — share your profile QR to invite fellow travelers.</Text>}
+          ListEmptyComponent={
+            discoverError ? (
+              <ErrorState message="Couldn't load people to discover. Check your connection." onRetry={() => loadDiscover(genreRef.current)} />
+            ) : genreFilter ? (
+              <EmptyState icon="people-outline" message={`No ${genreFilter.toLowerCase()} photographers here yet.`} actionLabel="Show everyone" onAction={() => applyGenreFilter(null)} />
+            ) : (
+              <EmptyState icon="people-outline" message="No one else here yet. Share your profile to invite the travelers you shoot with." actionLabel="Share my profile" onAction={() => setShareVisible(true)} />
+            )
+          }
         />
       ) : segment === 'Trip' ? (
         <FlatList
           data={tripMatches}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 20, paddingBottom: 110 }}
+          contentContainerStyle={listStyle}
+          refreshControl={refresh}
           renderItem={({ item }) => renderPersonCard(item)}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>
-              {hasTrip
-                ? 'No travel matches yet for your trip — check back soon.'
-                : 'Add your travel dates in Edit Profile to find people going the same place.'}
-            </Text>
+            hasTrip ? (
+              <EmptyState icon="airplane-outline" message="No one's heading your way on those dates yet. Check back closer to your trip." />
+            ) : (
+              <EmptyState icon="airplane-outline" message="Add where and when you're traveling to find people going to the same place." actionLabel="Add my trip" onAction={() => router.push('/edit-profile')} />
+            )
           }
         />
       ) : segment === 'Requests' ? (
         <FlatList
           data={requests}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 20, paddingBottom: 110 }}
-          renderItem={({ item }) => (
-            <View style={styles.personCard}>
-              <Pressable style={styles.personInfo} onPress={() => item.requester && router.push({ pathname: '/user/[id]', params: { id: item.requester.id } })}>
-                <View style={styles.avatarRing}>
-                  <View style={styles.avatar}>
-                    {item.requester?.avatar_url ? <Image source={{ uri: item.requester.avatar_url }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{handleOf(item.requester || {}).charAt(0).toUpperCase()}</Text>}
+          contentContainerStyle={listStyle}
+          refreshControl={refresh}
+          renderItem={({ item }) => {
+            const name = handleOf(item.requester || {});
+            return (
+              <View style={styles.personCard}>
+                <Pressable
+                  style={({ pressed }) => [styles.personInfo, pressed && styles.pressed]}
+                  onPress={() => item.requester && openProfile(item.requester.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name} wants to connect. Open profile`}
+                >
+                  <Avatar uri={item.requester?.avatar_url} label={name} size={42} ring />
+                  <View style={styles.flex}>
+                    <Text style={styles.personName} numberOfLines={1}>{name}</Text>
+                    <Text style={styles.personCity}>wants to connect</Text>
                   </View>
+                </Pressable>
+                <View style={styles.respondRow}>
+                  <Button label="Accept" size="sm" haptic="success" style={styles.flex} loading={busyId === item.id} onPress={() => respondToRequest(item, true)} accessibilityLabel={`Accept ${name}'s request`} />
+                  <Button label="Decline" variant="ghost" size="sm" style={styles.flex} disabled={busyId === item.id} onPress={() => respondToRequest(item, false)} accessibilityLabel={`Decline ${name}'s request`} />
                 </View>
-                <Text style={styles.personName}>{handleOf(item.requester || {})}</Text>
-              </Pressable>
-              <View style={styles.respondRow}>
-                <Pressable onPress={() => respondToRequest(item.id, true)} style={[styles.connectBtn, { flex: 1 }]}><Text style={styles.connectBtnText}>Accept</Text></Pressable>
-                <Pressable onPress={() => respondToRequest(item.id, false)} style={[styles.pendingBtn, { flex: 1 }]}><Text style={styles.pendingBtnText}>Decline</Text></Pressable>
               </View>
-            </View>
-          )}
-          ListEmptyComponent={<Text style={styles.emptyText}>No pending requests.</Text>}
+            );
+          }}
+          ListEmptyComponent={<EmptyState icon="mail-open-outline" message="No pending requests. When someone wants to travel or shoot with you, it'll show up here." actionLabel="Discover people" onAction={() => setSegment('Discover')} />}
         />
       ) : (
         <FlatList
           data={connections}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 20, paddingBottom: 110 }}
+          contentContainerStyle={listStyle}
+          refreshControl={refresh}
           renderItem={({ item }) => {
             // Show the person on the other side of the connection, whichever
             // side the viewer is on. Skip the row if that profile is missing.
             const other = item.requester_id === session?.user.id ? item.recipient : item.requester;
             if (!other) return null;
+            const name = handleOf(other);
             return (
               <View style={styles.personCard}>
                 <View style={styles.cardTopRow}>
-                  <Pressable style={styles.personInfo} onPress={() => router.push({ pathname: '/user/[id]', params: { id: other.id } })}>
-                    <View style={styles.avatarRing}>
-                      <View style={styles.avatar}>
-                        {other.avatar_url ? <Image source={{ uri: other.avatar_url }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{handleOf(other).charAt(0).toUpperCase()}</Text>}
-                      </View>
-                    </View>
-                    <Text style={styles.personName}>{handleOf(other)}</Text>
+                  <Pressable
+                    style={({ pressed }) => [styles.personInfo, pressed && styles.pressed]}
+                    onPress={() => openProfile(other.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name}. Open profile`}
+                  >
+                    <Avatar uri={other.avatar_url} label={name} size={42} ring />
+                    <Text style={[styles.personName, styles.flex]} numberOfLines={1}>{name}</Text>
                   </Pressable>
-                  <Pressable onPress={() => removeConnection(item.id)} style={styles.removeIconBtn}>
-                    <Ionicons name="person-remove-outline" size={18} color={theme.color.ember} />
-                  </Pressable>
+                  <IconButton icon="person-remove-outline" variant="outline" color={theme.color.ember} iconSize={18} onPress={() => removeConnection(item.id, name)} accessibilityLabel={`Remove ${name} from your connections`} />
                 </View>
               </View>
             );
           }}
-          ListEmptyComponent={<Text style={styles.emptyText}>No connections yet — start in Discover.</Text>}
+          ListEmptyComponent={<EmptyState icon="people-circle-outline" message="No connections yet. Find people who shoot what you shoot." actionLabel="Discover people" onAction={() => setSegment('Discover')} />}
         />
+      )}
+      {session && (
+        <ShareProfileModal visible={shareVisible} onClose={() => setShareVisible(false)} userId={session.user.id} name={profile?.full_name || 'this traveler'} />
       )}
     </ScreenBackground>
   );
 }
 
-// Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
+// Styles use design tokens (colors, fonts, radii, spacing) from constants/theme.ts.
 const styles = StyleSheet.create({
-  // Header and segmented control
-  header: { paddingHorizontal: 24, paddingTop: 60, paddingBottom: 8 },
-  title: { fontFamily: theme.font.display, fontSize: 26, color: theme.color.cream, marginBottom: 18 },
-  segments: { flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: 24, padding: 4, borderWidth: 1, borderColor: theme.color.surface2 },
-  segment: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 9, borderRadius: 20 },
-  segmentActive: { backgroundColor: theme.color.gold },
-  segmentText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
-  segmentTextActive: { fontFamily: theme.font.body, color: theme.color.dusk },
-  badge: { backgroundColor: theme.color.ember, borderRadius: 8, minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  badgeText: { fontFamily: theme.font.body, fontSize: 9, color: theme.color.cream },
-  // Discover genre chips
-  filterChip: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, backgroundColor: theme.color.surface },
-  filterChipActive: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  filterChipText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.cream },
-  filterChipTextActive: { fontFamily: theme.font.body, color: theme.color.dusk },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.75 },
+  // Header
+  header: { paddingHorizontal: theme.space[6], paddingBottom: theme.space[2] },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h1, color: theme.color.cream, marginBottom: theme.space[4] },
+  skeletonWrap: { padding: theme.space[5] },
+  list: { padding: theme.space[5], paddingBottom: 110, flexGrow: 1 },
+  chipRow: { gap: theme.space[2], paddingBottom: theme.space[4] },
   // Person card, avatar and latest-spot thumbnail with viewfinder corners
-  personCard: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, padding: 12, marginBottom: 12 },
-  cardTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  personInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  avatarRing: { width: 50, height: 50, borderRadius: 25, borderWidth: 2, borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontFamily: theme.font.display, fontSize: 15, color: theme.color.dusk },
-  personName: { fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.cream },
-  personMeta: { fontFamily: theme.font.mono, fontSize: 10, color: theme.color.gold, marginTop: 3 },
-  personCity: { fontFamily: theme.font.bodyRegular, fontSize: 10.5, color: theme.color.muted, marginTop: 2 },
-  thumbWrap: { width: 50, height: 50, marginLeft: 10, position: 'relative' },
-  thumb: { width: '100%', height: '100%', borderRadius: 10 },
+  personCard: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, padding: theme.space[3], marginBottom: theme.space[3] },
+  cardTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.space[2] },
+  personInfo: { flexDirection: 'row', alignItems: 'center', gap: theme.space[3], flex: 1, minHeight: theme.touch },
+  personName: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  personMeta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 3 },
+  cityRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
+  personCity: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
+  thumbWrap: { width: 50, height: 50, marginLeft: theme.space[2] },
+  thumb: { width: '100%', height: '100%', borderRadius: theme.radius.tile },
   thumbCornerTL: { position: 'absolute', top: -2, left: -2, width: 10, height: 10, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderColor: theme.color.gold },
   thumbCornerBR: { position: 'absolute', bottom: -2, right: -2, width: 10, height: 10, borderBottomWidth: 1.5, borderRightWidth: 1.5, borderColor: theme.color.gold },
-  // Connection action buttons and empty state
-  connectBtn: { marginTop: 12, backgroundColor: theme.color.gold, borderRadius: 20, paddingVertical: 9, alignItems: 'center' },
-  connectBtnText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.dusk },
-  pendingBtn: { marginTop: 12, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 20, paddingVertical: 9, alignItems: 'center' },
-  pendingBtnText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
-  connectedBtn: { marginTop: 12, flexDirection: 'row', gap: 5, borderWidth: 1, borderColor: theme.color.gold, borderRadius: 20, paddingVertical: 9, alignItems: 'center', justifyContent: 'center' },
-  connectedBtnText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.gold },
-  respondRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  removeIconBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', padding: 40 },
+  // Connection actions
+  cardAction: { marginTop: theme.space[3] },
+  connectedPill: { marginTop: theme.space[3], minHeight: theme.touch, flexDirection: 'row', gap: 5, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  connectedText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
+  respondRow: { flexDirection: 'row', gap: theme.space[2], marginTop: theme.space[3] },
 });

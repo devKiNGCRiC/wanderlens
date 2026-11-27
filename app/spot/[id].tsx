@@ -55,6 +55,9 @@ import { formatTimeAgo } from '@/lib/formatTimeAgo';
 import { formatDMS, formatPlaceLine, formatDecimalCoords } from '@/lib/geocoding';
 import { SpotDetailSkeleton } from '@/components/skeletons/SpotDetailSkeleton';
 import { exposureLine, gearLine } from '@/lib/photoSettings';
+import { useToast } from '@/context/ToastProvider';
+import { friendlyError } from '@/lib/friendlyError';
+import { haptics } from '@/lib/haptics';
 
 /** The spot plus creator profile fields, as returned by the get_spot RPC. */
 type SpotDetail = {
@@ -91,6 +94,7 @@ function groupComments(rows: CommentRow[]) {
  * focus and renders a skeleton until the spot has arrived.
  */
 export default function SpotDetail() {
+  const toast = useToast();
   // `id` is the spot id from the URL.
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -214,24 +218,30 @@ export default function SpotDetail() {
    */
   async function toggleLike() {
     if (!session || !spot) return;
+    haptics.toggle();
     if (liked) {
       const { error } = await supabase.from('spot_likes').delete().eq('spot_id', spot.id).eq('user_id', session.user.id);
       if (!error) { setLiked(false); setLikeCount((c) => c - 1); }
+      else toast.error(friendlyError(error, "Couldn't remove your like. Try again."));
     } else {
       const { error } = await supabase.from('spot_likes').insert({ spot_id: spot.id, user_id: session.user.id });
       if (!error) { setLiked(true); setLikeCount((c) => c + 1); }
+      else toast.error(friendlyError(error, "Couldn't save your like. Try again."));
     }
   }
 
   /** Saves or unsaves the spot for the viewer via the saved_spots table; the icon changes only on success. */
   async function toggleSave() {
     if (!session || !spot) return;
+    haptics.toggle();
     if (saved) {
       const { error } = await supabase.from('saved_spots').delete().eq('spot_id', spot.id).eq('user_id', session.user.id);
       if (!error) setSaved(false);
+      else toast.error(friendlyError(error, "Couldn't update your saved spots. Try again."));
     } else {
       const { error } = await supabase.from('saved_spots').insert({ spot_id: spot.id, user_id: session.user.id });
-      if (!error) setSaved(true);
+      if (!error) { setSaved(true); toast.show("Saved. You'll find it in Profile, under Saved."); }
+      else toast.error(friendlyError(error, "Couldn't update your saved spots. Try again."));
     }
   }
 
@@ -687,43 +697,43 @@ export default function SpotDetail() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // Load-error state (matches the Retry pattern in app/(tabs)/chat.tsx)
-  errorText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', paddingHorizontal: 40 },
+  errorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', paddingHorizontal: 40 },
   retryBtn: { marginTop: 16, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 12, paddingHorizontal: 24 },
-  retryText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.gold },
+  retryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   errorBackBtn: { marginTop: 8, paddingVertical: 12, paddingHorizontal: 24 },
-  errorBackText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted },
+  errorBackText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted },
   // Hero and creator
-  backBtn: { position: 'absolute', left: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(20,23,31,0.55)', alignItems: 'center', justifyContent: 'center' },
+  backBtn: { position: 'absolute', left: 16, width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.scrim, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 20 },
   creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
-  creatorAvatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  creatorAvatar: { width: 28, height: 28, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   creatorAvatarImage: { width: '100%', height: '100%' },
-  creatorAvatarText: { fontFamily: theme.font.display, fontSize: 11, color: theme.color.dusk },
-  creatorName: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.gold },
+  creatorAvatarText: { fontFamily: theme.font.display, fontSize: theme.type.micro, color: theme.color.dusk },
+  creatorName: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   // Title, tags, description, geo tag
-  title: { fontFamily: theme.font.display, fontSize: 22, color: theme.color.cream },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream },
   placeBlock: { marginTop: 8 },
   placeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  placeName: { flexShrink: 1, fontFamily: theme.font.body, fontSize: 14, color: theme.color.cream },
-  placeMeta: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted, marginTop: 4 },
+  placeName: { flexShrink: 1, fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  placeMeta: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 4 },
   placeCoordsBtn: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  placeCoords: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.gold },
+  placeCoords: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.gold },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 20, paddingVertical: 5, paddingHorizontal: 12 },
-  tagText: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.gold },
-  description: { fontFamily: theme.font.bodyRegular, fontSize: 14, color: theme.color.cream, marginTop: 14, lineHeight: 20 },
+  tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.pill, paddingVertical: 5, paddingHorizontal: 12 },
+  tagText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
+  description: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream, marginTop: 14, lineHeight: 20 },
   // Camera settings (data, so IBM Plex Mono) and the Gear & tips note.
   settingsBlock: { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-start' },
   settingsText: { flex: 1 },
-  settingsPrefix: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.muted, letterSpacing: 0.5, marginBottom: 2 },
-  settingsLine: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.cream },
-  settingsGear: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted, marginTop: 4 },
+  settingsPrefix: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, letterSpacing: 0.5, marginBottom: 2 },
+  settingsLine: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.cream },
+  settingsGear: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 4 },
   gearBlock: { marginTop: 16, padding: 12, borderRadius: theme.radius.md, backgroundColor: theme.color.surface },
-  gearLabel: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.gold, marginBottom: 4 },
-  gearText: { fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream, lineHeight: 19 },
-  timeAgo: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted, marginTop: 8 },
-  geoTagText: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.gold, marginTop: 4 },
-  geoTagAddress: { fontFamily: theme.font.bodyRegular, fontSize: 10.5, color: theme.color.muted, marginTop: 2 },
+  gearLabel: { fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold, marginBottom: 4 },
+  gearText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, lineHeight: 19 },
+  timeAgo: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 8 },
+  geoTagText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 4 },
+  geoTagAddress: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 2 },
   // Action bar and owner delete
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: theme.color.surface2 },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -731,42 +741,42 @@ const styles = StyleSheet.create({
   // a wide box) makes each a ~44pt target: the heart likes, the number opens "Liked by".
   likePair: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   likeTarget: { alignItems: 'center', justifyContent: 'center' },
-  actionText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.cream },
+  actionText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
   ownerRow: { flexDirection: 'row', gap: 24, marginTop: 12 },
   ownerBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-  editBtnText: { color: theme.color.gold, fontFamily: theme.font.body, fontSize: 12.5 },
-  deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: 12.5 },
+  editBtnText: { color: theme.color.gold, fontFamily: theme.font.body, fontSize: theme.type.small },
+  deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: theme.type.small },
   // Notes section
   notesSection: { marginTop: 20 },
   notesSectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  notesSectionHeading: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted },
+  notesSectionHeading: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted },
   notesAddBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  notesAddBtnText: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.gold },
+  notesAddBtnText: { fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.sm, padding: 10, marginTop: 10 },
-  noteRowText: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.cream },
+  noteRowText: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
   // Comments
   divider: { height: 1, backgroundColor: theme.color.surface2, marginTop: 24, marginBottom: 16 },
-  commentsHeading: { fontFamily: theme.font.display, fontSize: 15, color: theme.color.cream, marginBottom: 14 },
+  commentsHeading: { fontFamily: theme.font.display, fontSize: theme.type.body, color: theme.color.cream, marginBottom: 14 },
   commentRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  commentAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  replyAvatar: { width: 24, height: 24, borderRadius: 12, backgroundColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  commentAvatar: { width: 30, height: 30, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  replyAvatar: { width: 24, height: 24, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   commentAvatarImage: { width: '100%', height: '100%' },
-  commentAvatarText: { fontFamily: theme.font.display, fontSize: 12, color: theme.color.gold },
-  replyAvatarText: { fontFamily: theme.font.display, fontSize: 10, color: theme.color.gold },
-  commentName: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.cream },
-  commentText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, marginTop: 2 },
-  commentEditInput: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.cream, marginTop: 2, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.sm, padding: 8 },
+  commentAvatarText: { fontFamily: theme.font.display, fontSize: theme.type.caption, color: theme.color.gold },
+  replyAvatarText: { fontFamily: theme.font.display, fontSize: theme.type.micro, color: theme.color.gold },
+  commentName: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
+  commentText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, marginTop: 2 },
+  commentEditInput: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: 2, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.sm, padding: 8 },
   commentActionsRow: { flexDirection: 'row', gap: 14, marginTop: 5 },
-  commentTimeAgo: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted },
-  commentActionText: { fontFamily: theme.font.body, fontSize: 11, color: theme.color.gold },
+  commentTimeAgo: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted },
+  commentActionText: { fontFamily: theme.font.body, fontSize: theme.type.micro, color: theme.color.gold },
   commentLikeCol: { alignItems: 'center', gap: 2, paddingTop: 2 },
-  commentLikeCount: { fontFamily: theme.font.mono, fontSize: 9, color: theme.color.muted },
-  noComments: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
+  commentLikeCount: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted },
+  noComments: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   // Reply bar and comment composer
   replyingBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8, backgroundColor: theme.color.surface, borderTopWidth: 1, borderTopColor: theme.color.surface2 },
-  replyingText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.gold },
-  replyingCancel: { color: theme.color.muted, fontSize: 13 },
+  replyingText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.gold },
+  replyingCancel: { color: theme.color.muted, fontSize: theme.type.small },
   commentInputRow: { flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: theme.color.surface2, backgroundColor: theme.color.dusk, alignItems: 'center' },
-  commentInput: { flex: 1, backgroundColor: theme.color.surface, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 13.5, borderWidth: 1, borderColor: theme.color.surface2 },
-  sendBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
+  commentInput: { flex: 1, backgroundColor: theme.color.surface, borderRadius: theme.radius.lg, paddingHorizontal: 16, paddingVertical: 10, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, borderWidth: 1, borderColor: theme.color.surface2 },
+  sendBtn: { width: 38, height: 38, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
 });

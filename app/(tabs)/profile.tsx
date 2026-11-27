@@ -18,9 +18,9 @@
  *   code), then signs out.
  */
 import { useState, useCallback } from 'react';
-import { View, Text, Image, Pressable, StyleSheet, FlatList, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, Alert, RefreshControl } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
@@ -36,6 +36,10 @@ import { PolaroidGridSkeleton } from '@/components/skeletons/PolaroidGridSkeleto
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTour } from '@/context/TourProvider';
 import { TripStatusLine } from '@/components/TripStatusLine';
+import { Button } from '@/components/Button';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
+import { useToast } from '@/context/ToastProvider';
 
 /** One of the user's own spots, as selected from the `spots` table for the grid. */
 // spot_photos is PostgREST's embedded count: one `{ count }` element (0 for spots posted before multi-photo).
@@ -68,23 +72,31 @@ export default function ProfileScreen() {
   const [infoTag, setInfoTag] = useState<string | null>(null);
   const [shareVisible, setShareVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const toast = useToast();
 
-  // Load the user's own spots, newest first, each time the tab gains focus,
-  // so a newly added or deleted spot is reflected after returning here.
-  useFocusEffect(
-    useCallback(() => {
-      (async () => {
-        if (!session) return;
-        const { data, error } = await supabase
-          .from('spots')
-          .select('id, title, photo_url, genre, spot_photos(count)')
-          .eq('created_by', session.user.id)
-          .order('created_at', { ascending: false });
-        if (!error && data) setMySpots(data as MySpot[]);
-        setLoading(false);
-      })();
-    }, [session])
-  );
+  // Load the user's own spots, newest first. Runs on every focus, so a newly
+  // added or deleted spot is reflected after returning here, and on pull-to-refresh.
+  const loadSpots = useCallback(async () => {
+    if (!session) return;
+    const { data, error } = await supabase
+      .from('spots')
+      .select('id, title, photo_url, genre, spot_photos(count)')
+      .eq('created_by', session.user.id)
+      .order('created_at', { ascending: false });
+    if (!error && data) setMySpots(data as MySpot[]);
+    setLoadError(!!error);
+    setLoading(false);
+  }, [session]);
+
+  useFocusEffect(useCallback(() => { loadSpots(); }, [loadSpots]));
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await loadSpots();
+    setRefreshing(false);
+  }
 
   /** Confirms, then signs out. The auth guards handle the redirect. */
   function handleSignOut() {
@@ -109,7 +121,7 @@ export default function ProfileScreen() {
           text: 'Delete account', style: 'destructive', onPress: async () => {
             const { error } = await supabase.functions.invoke('delete-account');
             if (error) {
-              Alert.alert('Could not delete your account', 'Please try again.');
+              toast.error("Couldn't delete your account. Check your connection and try again.");
               return;
             }
             await signOut();
@@ -146,22 +158,20 @@ export default function ProfileScreen() {
               <View style={styles.banner}>
                 {profile?.banner_url ? (
                   <Pressable onPress={() => setViewerUri(profile.banner_url)} style={StyleSheet.absoluteFill}>
-                    <Image source={{ uri: profile.banner_url }} style={StyleSheet.absoluteFill} />
+                    <Image source={{ uri: profile.banner_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Your banner photo" />
                   </Pressable>
                 ) : (
-                  <LinearGradient colors={['#C9683E', '#4B3F72', theme.color.dusk]} style={StyleSheet.absoluteFill} />
+                  <LinearGradient colors={theme.gradient.sunsetBanner} style={StyleSheet.absoluteFill} />
                 )}
                 <LinearGradient colors={['transparent', theme.color.dusk]} style={styles.bannerScrim} />
-                <Pressable onPress={() => setMenuVisible(true)} style={[styles.menuIcon, { top: insets.top + 12 }]} accessibilityLabel="Menu">
-                  <Ionicons name="menu" size={20} color={theme.color.cream} />
-                </Pressable>
+                <IconButton icon="menu" variant="scrim" iconSize={20} onPress={() => setMenuVisible(true)} accessibilityLabel="Menu: photo styles, notes, settings" style={[styles.menuIcon, { top: insets.top + 12 }]} />
               </View>
 
               {/* Identity: avatar overlapping the banner, name, @username,
                   country with flag, and bio */}
               <View style={styles.header}>
                 <Pressable onPress={() => profile?.avatar_url && setViewerUri(profile.avatar_url)} style={styles.avatar}>
-                  {profile?.avatar_url ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{initial}</Text>}
+                  {profile?.avatar_url ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} contentFit="cover" accessibilityLabel="Your profile photo" /> : <Text style={styles.avatarText}>{initial}</Text>}
                 </Pressable>
 
                 <Text style={styles.name}>{profile?.full_name || 'Traveler'}</Text>
@@ -174,12 +184,12 @@ export default function ProfileScreen() {
                 {/* Tags: user type and travel style open TagInfoModal; home city is display-only */}
                 <View style={styles.tagsRow}>
                   {typeLabel && (
-                    <Pressable onPress={() => setInfoTag(profile?.user_type ?? null)} style={styles.tag}>
+                    <Pressable onPress={() => setInfoTag(profile?.user_type ?? null)} style={styles.tag} accessibilityRole="button" accessibilityHint="Explains this tag">
                       <Text style={styles.tagText}>{typeLabel}</Text>
                     </Pressable>
                   )}
                   {profile?.travel_style && (
-                    <Pressable onPress={() => setInfoTag(profile.travel_style)} style={styles.tag}>
+                    <Pressable onPress={() => setInfoTag(profile.travel_style)} style={styles.tag} accessibilityRole="button" accessibilityHint="Explains this tag">
                       <Text style={styles.tagText}>{profile.travel_style}</Text>
                     </Pressable>
                   )}
@@ -191,7 +201,7 @@ export default function ProfileScreen() {
                 {!!profile?.photography_genres?.length && (
                   <View style={styles.genreRow}>
                     {profile.photography_genres.map((g) => (
-                      <Pressable key={g} onPress={() => setInfoTag(g)} style={styles.genreChip}>
+                      <Pressable key={g} onPress={() => setInfoTag(g)} style={styles.genreChip} accessibilityRole="button" accessibilityHint="Explains this genre">
                         <Text style={styles.genreChipText}>{g}</Text>
                       </Pressable>
                     ))}
@@ -200,7 +210,7 @@ export default function ProfileScreen() {
                 {!!profile?.place_interests?.length && (
                   <View style={styles.genreRow}>
                     {profile.place_interests.map((p) => (
-                      <Pressable key={p} onPress={() => setInfoTag(p)} style={styles.placeChip}>
+                      <Pressable key={p} onPress={() => setInfoTag(p)} style={styles.placeChip} accessibilityRole="button" accessibilityHint="Explains this place type">
                         <Text style={styles.placeChipText}>{p}</Text>
                       </Pressable>
                     ))}
@@ -209,18 +219,9 @@ export default function ProfileScreen() {
 
                 {/* Edit profile, share (QR modal), and saved spots */}
                 <View style={styles.actionsRow}>
-                  <Pressable onPress={() => router.push('/edit-profile')} style={styles.actionBtn}>
-                    <Ionicons name="create-outline" size={15} color={theme.color.gold} />
-                    <Text style={styles.actionBtnText}>Edit</Text>
-                  </Pressable>
-                  <Pressable onPress={() => setShareVisible(true)} style={styles.actionBtn}>
-                    <Ionicons name="share-social-outline" size={15} color={theme.color.gold} />
-                    <Text style={styles.actionBtnText}>Share</Text>
-                  </Pressable>
-                  <Pressable onPress={() => router.push('/saved')} style={styles.actionBtn}>
-                    <Ionicons name="bookmark-outline" size={15} color={theme.color.gold} />
-                    <Text style={styles.actionBtnText}>Saved</Text>
-                  </Pressable>
+                  <Button label="Edit" icon="create-outline" variant="secondary" size="sm" haptic={false} style={styles.actionBtn} onPress={() => router.push('/edit-profile')} accessibilityLabel="Edit profile" />
+                  <Button label="Share" icon="share-social-outline" variant="secondary" size="sm" haptic={false} style={styles.actionBtn} onPress={() => setShareVisible(true)} accessibilityLabel="Share profile" />
+                  <Button label="Saved" icon="bookmark-outline" variant="secondary" size="sm" haptic={false} style={styles.actionBtn} onPress={() => router.push('/saved')} accessibilityLabel="Saved spots" />
                 </View>
 
                 {/* Captures section heading, with a skeleton grid while loading */}
@@ -230,7 +231,6 @@ export default function ProfileScreen() {
                   <Text style={styles.sectionTitle}>Captures</Text>
                   <Text style={styles.sectionCount}>{mySpots.length}</Text>
                 </View>
-                <Text style={styles.sectionHint}>Tap to open</Text>
                 {loading && <PolaroidGridSkeleton />}
               </View>
             </View>
@@ -257,7 +257,14 @@ export default function ProfileScreen() {
           renderItem={({ item, index }) => (
             <PolaroidGridItem photoUrl={item.photo_url} caption={item.genre} rotate={rotationFor(index)} photoCount={item.spot_photos?.[0]?.count ?? 1} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id } })} />
           )}
-          ListEmptyComponent={!loading ? <Text style={styles.emptyText}>No captures yet — add one from the Map tab.</Text> : null}
+          ListEmptyComponent={
+            loading ? null : loadError ? (
+              <ErrorState compact message="Couldn't load your captures. Check your connection." onRetry={loadSpots} />
+            ) : (
+              <EmptyState compact icon="camera-outline" message="No captures yet. Share a spot you love and it'll start your gallery." actionLabel="Add your first spot" onAction={() => router.push('/add-spot')} />
+            )
+          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.color.gold} colors={[theme.color.gold]} progressBackgroundColor={theme.color.surface} />}
         />
         {/* Overlays: image viewer, tag explainer, share-profile modal, menu */}
         <ImageViewer visible={!!viewerUri} uri={viewerUri} onClose={() => setViewerUri(null)} />
@@ -290,39 +297,36 @@ const styles = StyleSheet.create({
   root: { flex: 1, },
   banner: { height: 160, backgroundColor: theme.color.surface },
   bannerScrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 60 },
-  menuIcon: { position: 'absolute', top: 16, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(20,23,31,0.55)', alignItems: 'center', justifyContent: 'center' },
+  menuIcon: { position: 'absolute', right: 16 },
   // Identity block (negative marginTop pulls the avatar up over the banner)
   header: { padding: 24, paddingTop: 0 },
-  avatar: { width: 92, height: 92, borderRadius: 46, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: -46, borderWidth: 4, borderColor: theme.color.dusk },
+  avatar: { width: 92, height: 92, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: -46, borderWidth: 4, borderColor: theme.color.dusk },
   avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontFamily: theme.font.display, fontSize: 32, color: theme.color.dusk },
-  name: { fontFamily: theme.font.display, fontSize: 23, color: theme.color.cream, marginTop: 14 },
-  username: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.gold, marginTop: 3 },
-  country: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted, marginTop: 4 },
-  bio: { fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream, marginTop: 10, lineHeight: 19 },
+  avatarText: { fontFamily: theme.font.display, fontSize: theme.type.jumbo, color: theme.color.dusk },
+  name: { fontFamily: theme.font.display, fontSize: theme.type.h1, color: theme.color.cream, marginTop: 14 },
+  username: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.gold, marginTop: 3 },
+  country: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, marginTop: 4 },
+  bio: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: 10, lineHeight: 19 },
   // Tags and chips
   tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 20, paddingVertical: 5, paddingHorizontal: 12 },
-  tagText: { fontFamily: theme.font.bodyRegular, fontSize: 11.5, color: theme.color.muted },
+  tag: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.pill, paddingVertical: 5, paddingHorizontal: 12 },
+  tagText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
   genreRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  genreChip: { backgroundColor: 'rgba(232,166,76,0.12)', borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
-  genreChipText: { fontFamily: theme.font.mono, fontSize: 10, color: theme.color.gold },
-  placeChip: { backgroundColor: 'rgba(75,63,114,0.25)', borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
-  placeChipText: { fontFamily: theme.font.mono, fontSize: 10, color: '#B7A9E0' },
+  genreChip: { backgroundColor: theme.color.goldBadgeTint, borderRadius: theme.radius.md, paddingVertical: 4, paddingHorizontal: 10 },
+  genreChipText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
+  placeChip: { backgroundColor: theme.color.blueHourTint, borderRadius: theme.radius.md, paddingVertical: 4, paddingHorizontal: 10 },
+  placeChipText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.blueHourLight },
   // Action buttons, Captures heading and grid
   actionsRow: { flexDirection: 'row', gap: 8, marginTop: 18 },
-  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 10 },
-  actionBtnText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.gold },
+  actionBtn: { flex: 1, paddingHorizontal: theme.space[2] },
   divider: { height: 1, backgroundColor: theme.color.surface2, marginTop: 26, marginBottom: 16 },
-  sectionEyebrow: { fontFamily: theme.font.mono, fontSize: 10, letterSpacing: 1.5, color: theme.color.muted },
+  sectionEyebrow: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1.5, color: theme.color.muted },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 },
-  sectionTitle: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
-  sectionCount: { fontFamily: theme.font.mono, fontSize: 13, color: theme.color.gold },
-  sectionHint: { fontFamily: theme.font.bodyRegular, fontSize: 11, color: theme.color.muted, marginTop: 3 },
+  sectionTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
+  sectionCount: { fontFamily: theme.font.mono, fontSize: theme.type.small, color: theme.color.gold },
   gridItem: { flex: 1 / 3, aspectRatio: 0.85, padding: 4 },
-  // polaroidFrame: { flex: 1, backgroundColor: theme.color.cream, borderRadius: 3, padding: 4, paddingBottom: 6, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  // polaroidFrame: { flex: 1, backgroundColor: theme.color.cream, borderRadius: 3, padding: 4, paddingBottom: 6, shadowColor: theme.color.shadow, shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   // polaroidImage: { flex: 1, borderRadius: 1 },
   // polaroidCaption: { fontFamily: theme.font.displayItalic, fontSize: 8, color: theme.color.dusk, textAlign: 'center', marginTop: 3 },
   // gridFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface2 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', padding: 24 },
 });

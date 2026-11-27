@@ -12,10 +12,11 @@
  * freshly built array) and useCallback handlers that take the post's id.
  */
 import { memo, useMemo } from 'react';
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/constants/theme';
 import { PhotoCarousel } from '@/components/PhotoCarousel';
+import { Avatar } from '@/components/Avatar';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
 import type { SpotPhoto } from '@/lib/spotPhotos';
 
@@ -69,11 +70,7 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
         accessibilityState={{ disabled: post.creator_deleted }}
         accessibilityLabel={post.creator_deleted ? name : `${name}. Open profile`}
         onPress={() => post.created_by && onOpenProfile(post.created_by)}>
-        <View style={styles.avatar}>
-          {post.creator_avatar && !post.creator_deleted
-            ? <Image source={{ uri: post.creator_avatar }} style={styles.avatarImage} />
-            : <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>}
-        </View>
+        <Avatar uri={post.creator_deleted ? null : post.creator_avatar} label={name} size={30} />
         <Text style={styles.creatorName}>{name}</Text>
         {post.genre && <Text style={styles.genre}>· {post.genre}</Text>}
         {post.distance_m != null && <Text style={styles.distance}>{formatDistance(post.distance_m)}</Text>}
@@ -110,7 +107,7 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
           <Text style={styles.likeCountText}>{likes}</Text>
         </Pressable>
         {!!post.title && (
-          <Text style={styles.captionLine}><Text style={styles.captionUsername}>{name} </Text>{post.title}</Text>
+          <Text style={styles.captionLine} numberOfLines={3}><Text style={styles.captionUsername}>{name} </Text>{post.title}</Text>
         )}
         {post.comment_count > 0 && (
           <Pressable onPress={() => onOpenSpot(post.id)} hitSlop={{ top: 4, bottom: 8 }}>
@@ -128,20 +125,17 @@ export const FeedPostCard = memo(FeedPostCardInner);
 const styles = StyleSheet.create({
   card: { marginTop: 24, paddingHorizontal: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  avatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontFamily: theme.font.display, fontSize: 12, color: theme.color.dusk },
-  creatorName: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.cream },
-  genre: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.gold },
-  distance: { fontFamily: theme.font.mono, fontSize: 12, color: theme.color.muted, marginLeft: 'auto' },
+  creatorName: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
+  genre: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
+  distance: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted, marginLeft: 'auto' },
   image: { borderRadius: theme.radius.md },
   actionsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
   actionsLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   body: { marginTop: 8 },
   likeCountBtn: { alignSelf: 'flex-start' },
-  likeCountText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.cream },
-  captionLine: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.cream, marginTop: 4 },
+  likeCountText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
+  captionLine: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: 4 },
   captionUsername: { fontFamily: theme.font.body },
-  viewComments: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 4 },
-  timeAgo: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted, marginTop: 5, letterSpacing: 0.5 },
+  viewComments: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 4 },
+  timeAgo: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 5, letterSpacing: 0.5 },
 });

@@ -43,6 +43,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { USERNAME_MIN_LENGTH } from '@/lib/profiles';
+import { friendlyError } from '@/lib/friendlyError';
 
 // Chip option lists (same as onboarding). "MORE" lists are revealed by the
 // "More +" chip; anything the user typed that isn't in these lists is
@@ -223,7 +224,7 @@ export default function EditProfile() {
       // username; any other error shows Supabase's message.
       if (error) {
         if (error.code === '23505') Alert.alert('Username taken', 'That username is already in use — try another one.');
-        else Alert.alert('Could not save', error.message);
+        else Alert.alert('Could not save', friendlyError(error, "Couldn't save your profile. Try again."));
         return;
       }
       // Reload the profile into AuthProvider, then close the modal.
@@ -231,7 +232,7 @@ export default function EditProfile() {
       router.back();
     } catch (err: any) {
       // Upload failures (thrown by uploadProfileMedia) land here.
-      Alert.alert('Something went wrong', err.message ?? 'Please try again.');
+      Alert.alert('Something went wrong', friendlyError(err, "Couldn't save your profile. Try again."));
     } finally {
       setSaving(false);
     }
@@ -290,7 +291,7 @@ export default function EditProfile() {
             {/* Country opens the CountryPicker modal rendered at the bottom. */}
             <Text style={styles.label}>Country</Text>
             <Pressable style={styles.input} onPress={() => setCountryPickerVisible(true)}>
-                <Text style={{ color: country ? theme.color.cream : theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: 15 }}>
+                <Text style={{ color: country ? theme.color.cream : theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body }}>
                 {country || 'Select your country'}
                 </Text>
             </Pressable>
@@ -389,29 +390,29 @@ const styles = StyleSheet.create({
     root: { flex: 1, },
     container: { padding: 24, paddingBottom: 60 },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-    backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-    topBarTitle: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
+    backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.glass, alignItems: 'center', justifyContent: 'center' },
+    topBarTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
     // Banner and avatar pickers
     bannerPicker: { height: 110, borderRadius: theme.radius.md, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     bannerPreview: { width: '100%', height: '100%' },
-    bannerPlaceholder: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: 13 },
-    avatarPicker: { width: 84, height: 84, borderRadius: 42, backgroundColor: theme.color.surface, borderWidth: 3, borderColor: theme.color.dusk, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: -42, marginLeft: 20 },
+    bannerPlaceholder: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
+    avatarPicker: { width: 84, height: 84, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, borderWidth: 3, borderColor: theme.color.dusk, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: -42, marginLeft: 20 },
     avatarPreview: { width: '100%', height: '100%' },
-    avatarPlaceholderText: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: 10, textAlign: 'center' },
+    avatarPlaceholderText: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.micro, textAlign: 'center' },
     // Form fields
-    label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginTop: 18, marginBottom: 8 },
-    input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+    label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 18, marginBottom: 8 },
+    input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
     multiline: { height: 80, textAlignVertical: 'top' },
     // Chips
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2 },
+    chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2 },
     chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-    chipText: { color: theme.color.cream, fontSize: 13, fontFamily: theme.font.bodyRegular },
+    chipText: { color: theme.color.cream, fontSize: theme.type.small, fontFamily: theme.font.bodyRegular },
     chipTextSelected: { color: theme.color.dusk, fontFamily: theme.font.body },
     // Custom-entry row and submit button
     customRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
     addBtn: { backgroundColor: theme.color.surface2, borderRadius: theme.radius.sm, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-    addBtnText: { color: theme.color.cream, fontFamily: theme.font.body, fontSize: 13 },
+    addBtnText: { color: theme.color.cream, fontFamily: theme.font.body, fontSize: theme.type.small },
     submit: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-    submitText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
+    submitText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
 });

@@ -78,6 +78,8 @@ import { RequestBanner } from '@/components/chat/RequestBanner';
 import { generateClientId, openInMaps } from '@/lib/chat';
 import { placeLabel } from '@/lib/geocoding';
 import { saveRemoteMediaToGallery, saveViewAsImage, probeAudioDuration } from '@/lib/media';
+import { friendlyError } from '@/lib/friendlyError';
+import { useToast } from '@/context/ToastProvider';
 
 /**
  * Private Supabase Storage bucket for chat attachments (created in
@@ -126,6 +128,7 @@ const MAX_VIDEO_SECONDS = 90;
  * search).
  */
 export default function ChatThread() {
+  const toast = useToast();
   // `id` is the [id] segment of the URL, i.e. the conversation id.
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -1216,7 +1219,7 @@ export default function ChatThread() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Leave', style: 'destructive', onPress: async () => {
         const { error } = await supabase.rpc('leave_group_conversation', { p_conversation_id: id });
-        if (error) { Alert.alert('Could not leave', error.message); return; }
+        if (error) { toast.error(friendlyError(error, "Couldn't leave the chat. Try again.")); return; }
         router.back();
       } },
     ]);
@@ -1587,23 +1590,23 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: theme.color.surface2, backgroundColor: theme.color.dusk },
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   headerInfo: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  headerName: { fontFamily: theme.font.body, fontSize: 15, color: theme.color.cream },
-  typingText: { fontFamily: theme.font.bodyRegular, fontSize: 11, color: theme.color.gold, marginTop: 1 },
-  memberCountText: { fontFamily: theme.font.bodyRegular, fontSize: 11, color: theme.color.muted, marginTop: 1 },
-  groupHeaderAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  headerName: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  typingText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 1 },
+  memberCountText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 1 },
+  groupHeaderAvatar: { width: 34, height: 34, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   groupHeaderAvatarImage: { width: '100%', height: '100%' },
   menuBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   // Message list; flexGrow + flex-end keeps a short thread pinned to the bottom
   listContent: { paddingHorizontal: 14, paddingTop: 14, flexGrow: 1, justifyContent: 'flex-end' },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center' },
-  seenText: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.muted, textAlign: 'right', marginRight: 4, marginTop: -2, marginBottom: 4 },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center' },
+  seenText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, textAlign: 'right', marginRight: 4, marginTop: -2, marginBottom: 4 },
   // Reply preview bar
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: theme.color.surface, borderTopWidth: 1, borderTopColor: theme.color.surface2 },
-  replyBarName: { fontFamily: theme.font.body, fontSize: 11.5, color: theme.color.gold },
-  replyBarText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 1 },
+  replyBarName: { fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold },
+  replyBarText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 1 },
   // Blocked bar (replaces the composer)
   blockedBar: { paddingTop: 14, paddingHorizontal: 20, alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: theme.color.surface2, backgroundColor: theme.color.dusk },
-  blockedText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
+  blockedText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   unblockBtn: { borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.sm, paddingVertical: 8, paddingHorizontal: 16 },
-  unblockText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.gold },
+  unblockText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
 });

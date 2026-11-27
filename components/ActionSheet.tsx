@@ -16,6 +16,7 @@
  * Why not Alert.alert: see the comment above the component.
  */
 import { View, Text, Pressable, Modal, StyleSheet } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/constants/theme';
 
@@ -44,39 +45,43 @@ type Props = {
 // yes/no choice belongs here instead, not in Alert.alert.
 export function ActionSheet({ visible, onClose, title, options }: Props) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close menu">
+        {/* The Modal fades the backdrop; only the sheet slides up. */}
+        <Animated.View entering={SlideInDown.duration(240)}>
+        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} accessible={false}>
           {/* Grab handle, purely decorative (the sheet isn't draggable) */}
           <View style={styles.handle} />
           {title && <Text style={styles.title}>{title}</Text>}
           {/* Option rows: close first, then run the action */}
           {options.map((opt) => (
-            <Pressable key={opt.key} style={styles.row} onPress={() => { onClose(); opt.onPress(); }}>
+            <Pressable key={opt.key} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={() => { onClose(); opt.onPress(); }} accessibilityRole="button" accessibilityLabel={opt.label}>
               {opt.icon && <Ionicons name={opt.icon} size={19} color={opt.destructive ? theme.color.ember : theme.color.cream} />}
               <Text style={[styles.rowText, opt.destructive && styles.rowTextDestructive]}>{opt.label}</Text>
             </Pressable>
           ))}
           {/* Always-present Cancel row, separated by a hairline */}
-          <Pressable style={styles.cancelRow} onPress={onClose}>
+          <Pressable style={styles.cancelRow} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
         </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );
 }
 
 // Colors, fonts and radii come from the theme tokens in constants/theme.ts.
-// The backdrop's translucent black is the one literal (shared with FilterSheet).
+// The backdrop is theme.color.backdrop, shared with every sheet and modal.
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, justifyContent: 'flex-end' },
   sheet: { backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 34 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 14 },
-  title: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, textAlign: 'center', marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
-  rowText: { fontFamily: theme.font.bodyRegular, fontSize: 14.5, color: theme.color.cream },
+  handle: { width: 40, height: 4, borderRadius: theme.radius.xs, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 14 },
+  title: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingVertical: 12, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: theme.radius.tile },
+  rowPressed: { backgroundColor: theme.color.surface2 },
+  rowText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream },
   rowTextDestructive: { color: theme.color.ember },
-  cancelRow: { paddingVertical: 13, marginTop: 4, borderTopWidth: 1, borderTopColor: theme.color.surface2, alignItems: 'center' },
-  cancelText: { fontFamily: theme.font.body, fontSize: 14.5, color: theme.color.muted },
+  cancelRow: { minHeight: 48, justifyContent: 'center', paddingVertical: 12, marginTop: 4, borderTopWidth: 1, borderTopColor: theme.color.surface2, alignItems: 'center' },
+  cancelText: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.muted },
 });

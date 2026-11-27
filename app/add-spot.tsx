@@ -338,8 +338,8 @@ export default function AddSpot() {
       const details = await placeDetails(latitude, longitude);
       if (request !== locRequestRef.current) return;
       applyLocation({ lat: latitude, lng: longitude, details });
-    } catch (err: any) {
-      Alert.alert('Could not detect location', err.message ?? 'Please try again.');
+    } catch {
+      Alert.alert('Could not detect location', "Couldn't get a GPS fix. Check that location is on, or search for the place instead.");
     } finally {
       setResolvingLocation(false);
     }
@@ -892,17 +892,17 @@ function useCallbackSafe<T extends (...args: any[]) => any>(fn: T, deps: any[]) 
 const styles = StyleSheet.create({
   // Top bar
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
-  topBarTitle: { fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
+  backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
+  topBarTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   // Form layout, labels, inputs, and chips
   container: { padding: 24, paddingBottom: 60, paddingTop: 4 },
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginTop: 18, marginBottom: 8 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 18, marginBottom: 8 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   multiline: { height: 90, textAlignVertical: 'top' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2 },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2 },
   chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { color: theme.color.cream, fontSize: 13, fontFamily: theme.font.bodyRegular },
+  chipText: { color: theme.color.cream, fontSize: theme.type.small, fontFamily: theme.font.bodyRegular },
   chipTextSelected: { color: theme.color.dusk, fontFamily: theme.font.body },
   // Photo picker, preview, style preview, and AI suggest button
   photoButtons: { flexDirection: 'row', gap: 12 },
@@ -910,30 +910,30 @@ const styles = StyleSheet.create({
   photoBtnText: { color: theme.color.cream, fontFamily: theme.font.body },
   preview: { width: '100%', height: 200, borderRadius: theme.radius.sm, marginBottom: 6 },
   stylePreviewWrap: { alignItems: 'center', marginTop: 14 },
-  aiSuggestBtn: { marginTop: 10, borderWidth: 1, borderColor: theme.color.gold, borderRadius: 20, paddingVertical: 9, alignItems: 'center' },
-  aiSuggestText: { fontFamily: theme.font.body, fontSize: 12.5, color: theme.color.gold },
+  aiSuggestBtn: { marginTop: 10, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.pill, paddingVertical: 9, alignItems: 'center' },
+  aiSuggestText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   // Location section
   modeRow: { flexDirection: 'row', gap: 8 },
-  modeChip: { flex: 1, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center' },
+  modeChip: { flex: 1, paddingVertical: 10, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center' },
   locationActionBtn: { marginTop: 10, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.sm, paddingVertical: 13, alignItems: 'center' },
-  locationActionText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.cream },
+  locationActionText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
   searchRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   searchBtn: { backgroundColor: theme.color.gold, borderRadius: theme.radius.sm, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  searchBtnText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.dusk },
+  searchBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.dusk },
   fineTuneBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-  fineTuneText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.gold, textDecorationLine: 'underline' },
+  fineTuneText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.gold, textDecorationLine: 'underline' },
   // Submit button
   submit: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  counter: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.muted, textAlign: 'right', marginTop: 4 },
-  submitText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
+  counter: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, textAlign: 'right', marginTop: 4 },
+  submitText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
   submitDisabled: { opacity: 0.5 },
   // Edit mode loading / error
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  centerText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', marginBottom: 16 },
+  centerText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginBottom: 16 },
   centerBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.color.gold },
-  centerBtnText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.gold },
+  centerBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   centerLink: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
-  centerLinkText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted },
+  centerLinkText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   oldStyleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  oldStyleText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.cream },
+  oldStyleText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
 });

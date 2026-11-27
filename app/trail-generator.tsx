@@ -35,6 +35,7 @@ import { theme } from '@/constants/theme';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { useAuth } from '@/context/AuthProvider';
+import { friendlyError } from '@/lib/friendlyError';
 
 // Genre focus chips. 'Any' is sent to the AI as null (no genre preference).
 const GENRES = ['Any', 'Street', 'Landscape', 'Portrait', 'Astro', 'Wildlife', 'Architecture', 'Travel'];
@@ -121,7 +122,7 @@ export default function TrailGenerator() {
       setSavedId(data.id);
       Alert.alert('Trail saved', 'Find it anytime under My Trails.');
     } catch (err: any) {
-      Alert.alert('Could not save', err.message ?? 'Please try again.');
+      Alert.alert('Could not save', friendlyError(err, "Couldn't save this trail. Try again."));
     } finally {
       setSaving(false);
     }
@@ -207,32 +208,32 @@ export default function TrailGenerator() {
 const styles = StyleSheet.create({
   // Header and intro text
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  backBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { fontFamily: theme.font.mono, fontSize: 10.5, letterSpacing: 1.5, color: theme.color.gold, flex: 1 },
-  myTrailsBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 18, paddingVertical: 7, paddingHorizontal: 12 },
-  myTrailsText: { fontFamily: theme.font.body, fontSize: 11.5, color: theme.color.gold },
-  title: { fontFamily: theme.font.display, fontSize: 25, color: theme.color.cream, marginTop: 6 },
-  subtitle: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, marginTop: 6, marginBottom: 8 },
+  backBtn: { width: 34, height: 34, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1.5, color: theme.color.gold, flex: 1 },
+  myTrailsBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.pill, paddingVertical: 7, paddingHorizontal: 12 },
+  myTrailsText: { fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.gold },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h1, color: theme.color.cream, marginTop: 6 },
+  subtitle: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, marginTop: 6, marginBottom: 8 },
   // Option chips and Generate button
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginTop: 20, marginBottom: 10 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, backgroundColor: theme.color.surface },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 20, marginBottom: 10 },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, backgroundColor: theme.color.surface },
   chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.cream },
+  chipText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
   chipTextSelected: { fontFamily: theme.font.body, color: theme.color.dusk },
   generateBtn: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  generateBtnText: { fontFamily: theme.font.body, fontSize: 15, color: theme.color.dusk },
+  generateBtnText: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.dusk },
   // Generated trail: summary and stop cards
-  summary: { fontFamily: theme.font.displayItalic, fontSize: 15, color: theme.color.cream, marginBottom: 18, lineHeight: 21 },
+  summary: { fontFamily: theme.font.displayItalic, fontSize: theme.type.body, color: theme.color.cream, marginBottom: 18, lineHeight: 21 },
   stopCard: { flexDirection: 'row', gap: 12, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, padding: 12, marginBottom: 12, alignItems: 'center' },
-  stopNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
-  stopNumberText: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.dusk },
-  stopImage: { width: 54, height: 54, borderRadius: 8 },
-  stopImageFallback: { width: 54, height: 54, borderRadius: 8, backgroundColor: theme.color.surface2 },
-  stopTitle: { fontFamily: theme.font.body, fontSize: 14, color: theme.color.cream },
-  stopMeta: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.gold, marginTop: 3 },
-  stopTip: { fontFamily: theme.font.bodyRegular, fontSize: 11.5, color: theme.color.muted, marginTop: 4, lineHeight: 16 },
+  stopNumber: { width: 24, height: 24, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
+  stopNumberText: { fontFamily: theme.font.body, fontSize: theme.type.caption, color: theme.color.dusk },
+  stopImage: { width: 54, height: 54, borderRadius: theme.radius.tile },
+  stopImageFallback: { width: 54, height: 54, borderRadius: theme.radius.tile, backgroundColor: theme.color.surface2 },
+  stopTitle: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  stopMeta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 3 },
+  stopTip: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 4, lineHeight: 16 },
   // Save button
   saveBtn: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 13, marginTop: 6 },
   saveBtnDone: { opacity: 0.7 },
-  saveBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.gold },
+  saveBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
 });

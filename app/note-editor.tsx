@@ -33,6 +33,7 @@ import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
 import { ScreenBackground } from '@/components/ScreenBackground';
+import { friendlyError } from '@/lib/friendlyError';
 
 /** Minimal spot info shown for a linked spot or a search result (from the `spots` table). */
 type SpotRef = { id: string; title: string; photo_url: string | null };
@@ -157,7 +158,7 @@ export default function NoteEditor() {
       }
       router.back();
     } catch (err: any) {
-      Alert.alert('Could not save', err.message ?? 'Please try again.');
+      Alert.alert('Could not save', friendlyError(err, "Couldn't save your note. Try again."));
     } finally {
       setSaving(false);
     }
@@ -293,27 +294,27 @@ const styles = StyleSheet.create({
   // Loading and top bar
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
-  heading: { flex: 1, textAlign: 'center', fontFamily: theme.font.display, fontSize: 17, color: theme.color.cream },
+  backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
+  heading: { flex: 1, textAlign: 'center', fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   topBarActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerSaveBtn: { backgroundColor: theme.color.gold, borderRadius: 16, minWidth: 64, height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  headerSaveBtn: { backgroundColor: theme.color.gold, borderRadius: theme.radius.pill, minWidth: 64, height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   headerSaveBtnDisabled: { opacity: 0.45 },
-  headerSaveBtnText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 13.5 },
+  headerSaveBtnText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.small },
   // Editor inputs
   container: { padding: 24, paddingBottom: 60 },
-  titleInput: { fontFamily: theme.font.display, fontSize: 20, color: theme.color.cream, paddingVertical: 8 },
-  bodyInput: { fontFamily: theme.font.bodyRegular, fontSize: 15, color: theme.color.cream, marginTop: 12, minHeight: 160, maxHeight: 280, lineHeight: 22 },
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginTop: 24, marginBottom: 10 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  titleInput: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream, paddingVertical: 8 },
+  bodyInput: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream, marginTop: 12, minHeight: 160, maxHeight: 280, lineHeight: 22 },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 24, marginBottom: 10 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   // Linked spot and spot search
-  attachBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', borderWidth: 1, borderColor: theme.color.gold, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 16 },
-  attachBtnText: { color: theme.color.gold, fontFamily: theme.font.body, fontSize: 13 },
+  attachBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.pill, paddingVertical: 9, paddingHorizontal: 16 },
+  attachBtnText: { color: theme.color.gold, fontFamily: theme.font.body, fontSize: theme.type.small },
   linkedSpotRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: theme.color.surface2, padding: 10 },
-  linkedSpotImage: { width: 32, height: 32, borderRadius: 6 },
-  linkedSpotText: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream },
+  linkedSpotImage: { width: 32, height: 32, borderRadius: theme.radius.sm },
+  linkedSpotText: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
   spotSearchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  closeSearchBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
-  noResultsText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted, marginTop: 10 },
+  closeSearchBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
+  noResultsText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, marginTop: 10 },
   spotResultsList: { maxHeight: 260, marginTop: 8 },
   spotResultRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.color.surface2 },
   rowPressed: { opacity: 0.6 },

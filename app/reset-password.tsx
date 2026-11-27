@@ -29,12 +29,15 @@ import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { PasswordInput } from '@/components/PasswordInput';
+import { friendlyError } from '@/lib/friendlyError';
+import { useToast } from '@/context/ToastProvider';
 
 /**
  * Reset-password screen. Exchanges the recovery tokens for a session, then
  * lets the user enter and confirm a new password.
  */
 export default function ResetPassword() {
+  const toast = useToast();
   const { recoveryTokens, completePasswordRecovery } = useAuth();
   // `ready` is true once the recovery session is established; the form is
   // hidden behind a spinner until then. `saving` covers the update request.
@@ -81,7 +84,7 @@ export default function ResetPassword() {
     const { error } = await supabase.auth.updateUser({ password });
     setSaving(false);
     if (error) {
-      Alert.alert('Could not update password', error.message);
+      toast.error(friendlyError(error, "Couldn't update your password. Try again."));
       return;
     }
     Alert.alert('Password updated', "You're signed in with your new password.", [
@@ -133,10 +136,10 @@ export default function ResetPassword() {
 // Styles use font, colour and radius tokens from constants/theme.ts.
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', padding: 28 },
-  wordmark: { fontFamily: theme.font.display, fontSize: 22, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
-  title: { fontFamily: theme.font.displayItalic, fontSize: 24, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
+  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
+  title: { fontFamily: theme.font.displayItalic, fontSize: theme.type.h1, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
   button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
-  link: { marginTop: 20, textAlign: 'center', color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: 13 },
+  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
+  link: { marginTop: 20, textAlign: 'center', color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
 });

@@ -18,18 +18,25 @@
  *   change applies only to the viewer's side of the conversation.
  * - Has explicit loading (skeleton), error (message + Retry) and empty states.
  */
-import { useState, useCallback } from 'react';
-import { View, Text, Pressable, FlatList, StyleSheet, Alert } from 'react-native';
+import { useState, useCallback, useRef } from 'react';
+import { View, Text, FlatList, StyleSheet, Alert, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
 import { useChat } from '@/context/ChatProvider';
+import { useToast } from '@/context/ToastProvider';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { ActionSheet } from '@/components/ActionSheet';
+import { Button } from '@/components/Button';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { ConversationRow, type ConversationSummary } from '@/components/chat/ConversationRow';
 import { flagDeletedConversationPeers } from '@/lib/profiles';
+import { friendlyError } from '@/lib/friendlyError';
+import { haptics } from '@/lib/haptics';
 import { ConversationOptionsSheet, type ConversationAction } from '@/components/chat/ConversationOptionsSheet';
 import { ConversationRowSkeletonList } from '@/components/skeletons/ConversationRowSkeleton';
 
@@ -42,6 +49,8 @@ export default function ChatListScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const { refreshUnreadCount } = useChat();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
   // Active segment, the two conversation lists, load/error flags, the
   // conversation whose options sheet is open (null = closed), and the
   // compose menu's visibility.
@@ -49,6 +58,11 @@ export default function ChatListScreen() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [requests, setRequests] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  // True once the first load finished: later reloads (focus, after an
+  // action, pull-to-refresh) update the list in place instead of flashing
+  // the skeleton over it.
+  const hasLoadedRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [optionsFor, setOptionsFor] = useState<ConversationSummary | null>(null);
   const [composeMenuVisible, setComposeMenuVisible] = useState(false);
@@ -62,8 +76,7 @@ export default function ChatListScreen() {
    */
   const load = useCallback(async () => {
     if (!session) return;
-    setLoading(true);
-    setLoadError(false);
+    if (!hasLoadedRef.current) setLoading(true);
     const [inboxRes, requestsRes] = await Promise.all([
       supabase.rpc('list_conversations', { p_status: 'accepted' }),
       supabase.rpc('list_conversations', { p_status: 'request' }),
@@ -79,30 +92,46 @@ export default function ChatListScreen() {
       flagDeletedConversationPeers((inboxRes.data as ConversationSummary[]) ?? []),
       flagDeletedConversationPeers((requestsRes.data as ConversationSummary[]) ?? []),
     ]);
+    setLoadError(false);
     setConversations(inbox);
     setRequests(requests);
+    hasLoadedRef.current = true;
     setLoading(false);
     refreshUnreadCount();
+  // refreshUnreadCount comes from ChatProvider; session is the real dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
   // Reload whenever the tab gains focus, e.g. when coming back from a chat
   // where messages were read, so previews and unread markers are current.
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
   /**
    * Accepts a message request: removes it from Requests right away, sets the
    * viewer's own membership row to 'accepted', then reloads so the
-   * conversation appears in Inbox.
+   * conversation appears in Inbox (or puts it back if the write failed).
    */
   async function acceptRequest(item: ConversationSummary) {
     setRequests((prev) => prev.filter((r) => r.conversation_id !== item.conversation_id));
-    await supabase.from('conversation_members').update({ status: 'accepted' }).eq('conversation_id', item.conversation_id).eq('user_id', session!.user.id);
+    const { error } = await supabase.from('conversation_members').update({ status: 'accepted' }).eq('conversation_id', item.conversation_id).eq('user_id', session!.user.id);
+    if (error) toast.error(friendlyError(error, "Couldn't accept the request. Try again."));
+    else toast.success('Request accepted. The chat is in your inbox.');
     load();
   }
   /** Declines a message request: removes it locally, then calls the decline RPC. */
   async function declineRequest(item: ConversationSummary) {
     setRequests((prev) => prev.filter((r) => r.conversation_id !== item.conversation_id));
-    await supabase.rpc('decline_conversation_request', { p_conversation_id: item.conversation_id });
+    const { error } = await supabase.rpc('decline_conversation_request', { p_conversation_id: item.conversation_id });
+    if (error) {
+      toast.error(friendlyError(error, "Couldn't decline the request. Try again."));
+      load();
+    }
   }
 
   /**
@@ -110,37 +139,35 @@ export default function ChatListScreen() {
    * Each pair of toggles (pin/unpin, mute/unmute, ...) maps to one
    * set_conversation_flag call with true or false. Every action except
    * delete reloads the list afterwards; delete asks for confirmation first
-   * and reloads from inside the confirm handler.
+   * and reloads from inside the confirm handler. A failed call shows a toast.
    */
   async function handleAction(action: ConversationAction) {
     if (!optionsFor) return;
     const id = optionsFor.conversation_id;
+    const setFlag = (flag: string, value: boolean) =>
+      supabase.rpc('set_conversation_flag', { p_conversation_id: id, p_flag: flag, p_value: value });
+    let result: { error: unknown } = { error: null };
     switch (action) {
-      case 'pin': case 'unpin':
-        await supabase.rpc('set_conversation_flag', { p_conversation_id: id, p_flag: 'pinned', p_value: action === 'pin' });
-        break;
-      case 'mute': case 'unmute':
-        await supabase.rpc('set_conversation_flag', { p_conversation_id: id, p_flag: 'muted', p_value: action === 'mute' });
-        break;
-      case 'favorite': case 'unfavorite':
-        await supabase.rpc('set_conversation_flag', { p_conversation_id: id, p_flag: 'favorite', p_value: action === 'favorite' });
-        break;
-      case 'archive': case 'unarchive':
-        await supabase.rpc('set_conversation_flag', { p_conversation_id: id, p_flag: 'archived', p_value: action === 'archive' });
-        break;
-      case 'markUnread':
-        await supabase.rpc('mark_conversation_unread', { p_conversation_id: id });
-        break;
-      case 'clear':
-        await supabase.rpc('clear_conversation', { p_conversation_id: id });
-        break;
+      case 'pin': case 'unpin': result = await setFlag('pinned', action === 'pin'); break;
+      case 'mute': case 'unmute': result = await setFlag('muted', action === 'mute'); break;
+      case 'favorite': case 'unfavorite': result = await setFlag('favorite', action === 'favorite'); break;
+      case 'archive': case 'unarchive': result = await setFlag('archived', action === 'archive'); break;
+      case 'markUnread': result = await supabase.rpc('mark_conversation_unread', { p_conversation_id: id }); break;
+      case 'clear': result = await supabase.rpc('clear_conversation', { p_conversation_id: id }); break;
       case 'delete':
         Alert.alert('Delete this chat?', 'It will be removed from your inbox. The other person keeps their copy.', [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: async () => { await supabase.rpc('delete_conversation', { p_conversation_id: id }); load(); } },
+          { text: 'Delete', style: 'destructive', onPress: async () => {
+            haptics.warning();
+            const { error } = await supabase.rpc('delete_conversation', { p_conversation_id: id });
+            if (error) toast.error(friendlyError(error, "Couldn't delete the chat. Try again."));
+            load();
+          } },
         ]);
         return;
     }
+    if (result.error) toast.error(friendlyError(result.error, "That didn't work. Try again."));
+    else if (action === 'archive') toast.show('Chat archived. Find it under the archive button.');
     load();
   }
 
@@ -154,52 +181,39 @@ export default function ChatListScreen() {
     <ScreenBackground>
       {/* Header: title, archived + compose buttons, and the segmented
           control (Requests shows a count badge) */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + theme.space[4] }]}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>Chat</Text>
+          <Text style={styles.title} accessibilityRole="header">Chat</Text>
           <View style={styles.headerBtns}>
-            <Pressable onPress={() => router.push('/chat/archived')} accessibilityLabel="Archived chats" style={styles.iconBtn}>
-              <Ionicons name="archive-outline" size={18} color={theme.color.gold} />
-            </Pressable>
-            <Pressable onPress={() => setComposeMenuVisible(true)} accessibilityLabel="New message" style={styles.iconBtn}>
-              <Ionicons name="create-outline" size={20} color={theme.color.gold} />
-            </Pressable>
+            <IconButton icon="archive-outline" variant="outline" iconSize={18} onPress={() => router.push('/chat/archived')} accessibilityLabel="Archived chats" />
+            <IconButton icon="create-outline" variant="outline" iconSize={20} onPress={() => setComposeMenuVisible(true)} accessibilityLabel="New message or group" />
           </View>
         </View>
-        <View style={styles.segments}>
-          {SEGMENTS.map((s) => (
-            <Pressable key={s} onPress={() => setSegment(s)} style={[styles.segment, segment === s && styles.segmentActive]}>
-              <Text style={[styles.segmentText, segment === s && styles.segmentTextActive]}>{s}</Text>
-              {s === 'Requests' && requests.length > 0 && (
-                <View style={styles.badge}><Text style={styles.badgeText}>{requests.length}</Text></View>
-              )}
-            </Pressable>
-          ))}
-        </View>
+        <SegmentedControl
+          segments={SEGMENTS.map((s) => ({ key: s, label: s, badge: s === 'Requests' ? requests.length : 0 }))}
+          value={segment}
+          onChange={setSegment}
+        />
       </View>
 
       {/* Body: loading skeleton, error with Retry, or the conversation list */}
       {loading ? (
         <ConversationRowSkeletonList />
-      ) : loadError ? (
-        <View style={styles.errorState}>
-          <Text style={styles.emptyText}>Couldn&apos;t load your conversations.</Text>
-          <Pressable onPress={load} style={styles.retryBtn}>
-            <Text style={styles.retryText}>Retry</Text>
-          </Pressable>
-        </View>
+      ) : loadError && data.length === 0 ? (
+        <ErrorState message="Couldn't load your conversations. Check your connection." onRetry={load} />
       ) : (
         <FlatList
           data={data}
           keyExtractor={(item) => item.conversation_id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.color.gold} colors={[theme.color.gold]} progressBackgroundColor={theme.color.surface} />}
           renderItem={({ item }) =>
             segment === 'Inbox' ? (
               <ConversationRow
                 item={item}
                 myUserId={session!.user.id}
                 onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id } })}
-                onLongPress={() => setOptionsFor(item)}
+                onLongPress={() => { haptics.tap(); setOptionsFor(item); }}
               />
             ) : (
               <View>
@@ -209,19 +223,21 @@ export default function ChatListScreen() {
                   onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id } })}
                 />
                 <View style={styles.requestActions}>
-                  <Pressable onPress={() => acceptRequest(item)} style={styles.acceptBtn}><Text style={styles.acceptBtnText}>Accept</Text></Pressable>
-                  <Pressable onPress={() => declineRequest(item)} style={styles.declineBtn}><Text style={styles.declineBtnText}>Decline</Text></Pressable>
+                  <Button label="Accept" size="sm" haptic="success" style={styles.flex} onPress={() => acceptRequest(item)} />
+                  <Button label="Decline" variant="ghost" size="sm" style={styles.flex} onPress={() => declineRequest(item)} />
                 </View>
               </View>
             )
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          // Long-press is the only way into pin / mute / archive, so say so once.
+          ListFooterComponent={segment === 'Inbox' && data.length > 0 ? <Text style={styles.hint}>Long-press a chat to pin, mute or archive it.</Text> : null}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>
-              {segment === 'Inbox'
-                ? 'No conversations yet — message someone from their profile.'
-                : 'No message requests.'}
-            </Text>
+            segment === 'Inbox' ? (
+              <EmptyState icon="chatbubbles-outline" message="No conversations yet. Message a connection, or start a group for your next shoot." actionLabel="New message" onAction={() => router.push('/new-message')} />
+            ) : (
+              <EmptyState icon="mail-unread-outline" message="No message requests. Messages from people you're not connected with wait here first." />
+            )
           }
         />
       )}
@@ -253,30 +269,17 @@ export default function ChatListScreen() {
   );
 }
 
-// Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
+// Styles use design tokens (colors, fonts, radii, spacing) from constants/theme.ts.
 const styles = StyleSheet.create({
-  // Header, icon buttons and segmented control
-  header: { paddingHorizontal: 24, paddingTop: 60, paddingBottom: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
-  title: { fontFamily: theme.font.display, fontSize: 26, color: theme.color.cream },
-  headerBtns: { flexDirection: 'row', gap: 10 },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center' },
-  segments: { flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: 24, padding: 4, borderWidth: 1, borderColor: theme.color.surface2 },
-  segment: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 9, borderRadius: 20 },
-  segmentActive: { backgroundColor: theme.color.gold },
-  segmentText: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.muted },
-  segmentTextActive: { fontFamily: theme.font.body, color: theme.color.dusk },
-  badge: { backgroundColor: theme.color.ember, borderRadius: 8, minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  badgeText: { fontFamily: theme.font.body, fontSize: 9, color: theme.color.cream },
-  // List separator, empty / error states, and request Accept / Decline buttons
+  flex: { flex: 1 },
+  // Header
+  header: { paddingHorizontal: theme.space[6], paddingBottom: theme.space[2] },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.space[4] },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h1, color: theme.color.cream },
+  headerBtns: { flexDirection: 'row', gap: theme.space[2] },
+  // List, separator, request Accept / Decline row and the long-press hint
+  list: { paddingHorizontal: theme.space[5], paddingBottom: 110, flexGrow: 1 },
   separator: { height: 1, backgroundColor: theme.color.surface2, marginLeft: 62 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center', padding: 40 },
-  errorState: { alignItems: 'center' },
-  retryBtn: { marginTop: 12, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 20 },
-  retryText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.gold },
-  requestActions: { flexDirection: 'row', gap: 10, marginLeft: 62, marginBottom: 10, marginTop: -4 },
-  acceptBtn: { flex: 1, backgroundColor: theme.color.gold, borderRadius: 16, paddingVertical: 8, alignItems: 'center' },
-  acceptBtnText: { fontFamily: theme.font.body, fontSize: 12, color: theme.color.dusk },
-  declineBtn: { flex: 1, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: 16, paddingVertical: 8, alignItems: 'center' },
-  declineBtnText: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted },
+  requestActions: { flexDirection: 'row', gap: theme.space[2], marginLeft: 62, marginBottom: theme.space[3], marginTop: -theme.space[1] },
+  hint: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, textAlign: 'center', marginTop: theme.space[6] },
 });

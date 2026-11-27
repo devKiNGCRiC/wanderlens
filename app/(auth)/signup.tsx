@@ -34,6 +34,8 @@ import { FieldLabel } from '@/components/FieldLabel';
 import { stillNeeded } from '@/lib/validation';
 import { KeyboardAwareScrollView } from '@codler/react-native-keyboard-aware-scroll-view';
 import { USERNAME_MIN_LENGTH } from '@/lib/profiles';
+import { friendlyError } from '@/lib/friendlyError';
+import { useToast } from '@/context/ToastProvider';
 
 /**
  * State of the live username availability check:
@@ -43,6 +45,7 @@ type UsernameStatus = 'idle' | 'short' | 'checking' | 'available' | 'taken';
 
 /** Sign-up screen component (default export = the route). */
 export default function SignUp() {
+  const toast = useToast();
   // Form fields, the username check result, and the submit spinner flag.
   const [fullName, setFullName] = useState('');
   // Set by the first Save that finds something missing; flags those fields.
@@ -129,7 +132,7 @@ export default function SignUp() {
       options: { data: { full_name: fullName, username: username.trim().toLowerCase() } },
     });
     setLoading(false);
-    if (error) Alert.alert('Sign up failed', error.message);
+    if (error) toast.error(friendlyError(error, "Couldn't create your account. Try again."));
     else Alert.alert('Almost there', 'Check your email to confirm your account.');
   }
 
@@ -182,19 +185,19 @@ const styles = StyleSheet.create({
   // flexGrow (not flex) so the scroll view can still grow taller than the
   // screen when the keyboard is open.
   container: { flexGrow: 1, justifyContent: 'center', padding: 28, paddingTop: 80, paddingBottom: 40 },
-  wordmark: { fontFamily: theme.font.display, fontSize: 22, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
-  title: { fontFamily: theme.font.displayItalic, fontSize: 24, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
+  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
+  title: { fontFamily: theme.font.displayItalic, fontSize: theme.type.h1, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
   // Form fields
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   // Username row: styled to look like `input`, with the status text inside it
   usernameRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: theme.color.surface2, paddingHorizontal: 14 },
-  atSign: { fontFamily: theme.font.mono, fontSize: 15, color: theme.color.muted },
-  usernameInput: { flex: 1, paddingVertical: 14, paddingHorizontal: 4, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15 },
-  usernameHint: { fontFamily: theme.font.bodyRegular, fontSize: 12, color: theme.color.muted, marginTop: 8 },
+  atSign: { fontFamily: theme.font.mono, fontSize: theme.type.body, color: theme.color.muted },
+  usernameInput: { flex: 1, paddingVertical: 14, paddingHorizontal: 4, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body },
+  usernameHint: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 8 },
   usernameHintTaken: { color: theme.color.ember },
   // Primary button and link
   button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
-  link: { marginTop: 20, textAlign: 'center', color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: 13 },
+  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
+  link: { marginTop: 20, textAlign: 'center', color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
 });

@@ -15,7 +15,10 @@
  */
 import { useState, useEffect } from 'react';
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 import { theme } from '@/constants/theme';
+import { Chip } from '@/components/Chip';
+import { Button } from '@/components/Button';
 
 /** Genre chip labels; the chosen string is passed back to the Feed as-is. */
 const GENRE_FILTERS = ['Street', 'Landscape', 'Portrait', 'Astro', 'Wildlife', 'Architecture', 'Travel'];
@@ -45,44 +48,39 @@ export function FilterSheet({ visible, onClose, genre, time, onApply }: Props) {
   }, [visible]);
 
   // Backdrop tap closes; the inner Pressable stops taps on the sheet itself
-  // from bubbling to the backdrop.
+  // from bubbling to the backdrop. The Modal only fades (the dim backdrop
+  // shouldn't slide up with the sheet); the sheet slides in on its own.
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handle} />
-          <Text style={styles.heading}>Filters</Text>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close filters">
+        <Animated.View entering={SlideInDown.duration(260)}>
+          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} accessible={false}>
+            <View style={styles.handle} />
+            <Text style={styles.heading} accessibilityRole="header">Filters</Text>
 
-          {/* Genre chips: single-select, tap again to deselect */}
-          <Text style={styles.label}>Genre</Text>
-          <View style={styles.row}>
-            {GENRE_FILTERS.map((g) => (
-              <Pressable key={g} onPress={() => setLocalGenre(localGenre === g ? null : g)} style={[styles.chip, localGenre === g && styles.chipSelected]}>
-                <Text style={[styles.chipText, localGenre === g && styles.chipTextSelected]}>{g}</Text>
-              </Pressable>
-            ))}
-          </View>
+            {/* Genre chips: single-select, tap again to deselect */}
+            <Text style={styles.label}>Genre</Text>
+            <View style={styles.row}>
+              {GENRE_FILTERS.map((g) => (
+                <Chip key={g} label={g} tone="dusk" selected={localGenre === g} onPress={() => setLocalGenre(localGenre === g ? null : g)} />
+              ))}
+            </View>
 
-          {/* Time-of-day chips: same toggle behaviour as genre */}
-          <Text style={styles.label}>Time of day</Text>
-          <View style={styles.row}>
-            {TIME_FILTERS.map((t) => (
-              <Pressable key={t} onPress={() => setLocalTime(localTime === t ? null : t)} style={[styles.chip, localTime === t && styles.chipSelected]}>
-                <Text style={[styles.chipText, localTime === t && styles.chipTextSelected]}>{t}</Text>
-              </Pressable>
-            ))}
-          </View>
+            {/* Time-of-day chips: same toggle behaviour as genre */}
+            <Text style={styles.label}>Time of day</Text>
+            <View style={styles.row}>
+              {TIME_FILTERS.map((t) => (
+                <Chip key={t} label={t} tone="dusk" selected={localTime === t} onPress={() => setLocalTime(localTime === t ? null : t)} />
+              ))}
+            </View>
 
-          {/* Footer: Clear resets the draft only; Apply commits it and closes */}
-          <View style={styles.actions}>
-            <Pressable onPress={() => { setLocalGenre(null); setLocalTime(null); }} style={styles.clearBtn}>
-              <Text style={styles.clearBtnText}>Clear all</Text>
-            </Pressable>
-            <Pressable onPress={() => { onApply(localGenre, localTime); onClose(); }} style={styles.applyBtn}>
-              <Text style={styles.applyBtnText}>Apply</Text>
-            </Pressable>
-          </View>
-        </Pressable>
+            {/* Footer: Clear resets the draft only; Apply commits it and closes */}
+            <View style={styles.actions}>
+              <Button label="Clear all" variant="ghost" style={styles.clear} onPress={() => { setLocalGenre(null); setLocalTime(null); }} />
+              <Button label="Apply" style={styles.apply} onPress={() => { onApply(localGenre, localTime); onClose(); }} />
+            </View>
+          </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );
@@ -91,21 +89,14 @@ export function FilterSheet({ visible, onClose, genre, time, onApply }: Props) {
 // Colors, fonts and radii come from theme tokens in constants/theme.ts.
 const styles = StyleSheet.create({
   // Sheet chrome
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, padding: 28, paddingBottom: 50, borderWidth: 1, borderColor: theme.color.surface2 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: 16 },
-  heading: { fontFamily: theme.font.display, fontSize: 19, color: theme.color.cream, marginBottom: 18 },
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginBottom: 10, marginTop: 6 },
-  // Chip groups
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, backgroundColor: theme.color.dusk },
-  chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.cream },
-  chipTextSelected: { fontFamily: theme.font.body, color: theme.color.dusk },
+  backdrop: { flex: 1, backgroundColor: theme.color.backdrop, justifyContent: 'flex-end' },
+  sheet: { backgroundColor: theme.color.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, padding: theme.space[6], paddingBottom: theme.space[10], borderWidth: 1, borderColor: theme.color.surface2 },
+  handle: { width: 40, height: 4, borderRadius: theme.radius.xs, backgroundColor: theme.color.surface2, alignSelf: 'center', marginBottom: theme.space[4] },
+  heading: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream, marginBottom: theme.space[4] },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: theme.space[3], marginTop: theme.space[2] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2], marginBottom: theme.space[2] },
   // Footer buttons (Apply is twice as wide as Clear)
-  actions: { flexDirection: 'row', gap: 12, marginTop: 28 },
-  clearBtn: { flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.color.surface2 },
-  clearBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.muted },
-  applyBtn: { flex: 2, alignItems: 'center', paddingVertical: 13, borderRadius: theme.radius.md, backgroundColor: theme.color.gold },
-  applyBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.dusk },
+  actions: { flexDirection: 'row', gap: theme.space[3], marginTop: theme.space[6] },
+  clear: { flex: 1 },
+  apply: { flex: 2 },
 });

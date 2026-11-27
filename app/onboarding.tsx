@@ -30,6 +30,8 @@ import { PlaceAutocomplete } from '@/components/PlaceAutocomplete';
 import { FieldLabel } from '@/components/FieldLabel';
 import { stillNeeded } from '@/lib/validation';
 import { KeyboardAwareScrollView } from '@codler/react-native-keyboard-aware-scroll-view';
+import { friendlyError } from '@/lib/friendlyError';
+import { useToast } from '@/context/ToastProvider';
 
 // Chip option lists. "CORE" lists show by default; "MORE" lists are revealed
 // by the "More +" chip so the first view isn't overwhelming. Users can also
@@ -51,6 +53,7 @@ const USER_TYPES = [
  * update; completion is signalled by refreshing the auth profile.
  */
 export default function Onboarding() {
+  const toast = useToast();
   const { session, refreshProfile } = useAuth();
   // Form state, one piece per question. Multi-select answers (genres, places,
   // trip destinations) are arrays; single-select ones are string | null.
@@ -133,7 +136,7 @@ export default function Onboarding() {
       })
       .eq('id', session!.user.id);
     setSaving(false);
-    if (error) { Alert.alert('Something went wrong', error.message); return; }
+    if (error) { toast.error(friendlyError(error, "Couldn't save your profile. Try again.")); return; }
     // Re-read the profile; `onboarded` is now true, so the guard redirects.
     await refreshProfile();
   }
@@ -189,7 +192,7 @@ export default function Onboarding() {
         {/* Country: a pressable field that opens the CountryPicker modal below. */}
         <Text style={styles.label}>Country</Text>
         <Pressable style={styles.input} onPress={() => setCountryPickerVisible(true)}>
-          <Text style={{ color: country ? theme.color.cream : theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: 15 }}>{country || 'Select your country'}</Text>
+          <Text style={{ color: country ? theme.color.cream : theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body }}>{country || 'Select your country'}</Text>
         </Pressable>
 
         <FieldLabel text="Home city" missing={showMissing && !homeCity.trim()} style={styles.label} />
@@ -232,21 +235,21 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 const styles = StyleSheet.create({
   // Page and headings
   container: { padding: 24, paddingTop: 70, paddingBottom: 50 },
-  eyebrow: { fontFamily: theme.font.mono, fontSize: 11, letterSpacing: 1.5, color: theme.color.gold },
-  title: { fontFamily: theme.font.display, fontSize: 25, color: theme.color.cream, marginTop: 8 },
-  subtitle: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, marginTop: 6, marginBottom: 8 },
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginTop: 22, marginBottom: 10 },
+  eyebrow: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1.5, color: theme.color.gold },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h1, color: theme.color.cream, marginTop: 8 },
+  subtitle: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, marginTop: 6, marginBottom: 8 },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 22, marginBottom: 10 },
   // Chips
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, backgroundColor: theme.color.surface },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, backgroundColor: theme.color.surface },
   chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { color: theme.color.cream, fontSize: 13, fontFamily: theme.font.bodyRegular },
+  chipText: { color: theme.color.cream, fontSize: theme.type.small, fontFamily: theme.font.bodyRegular },
   chipTextSelected: { color: theme.color.dusk, fontFamily: theme.font.body },
   // Inputs and buttons
   customRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   addBtn: { backgroundColor: theme.color.surface2, borderRadius: theme.radius.sm, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  addBtnText: { color: theme.color.cream, fontFamily: theme.font.body, fontSize: 13 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  addBtnText: { color: theme.color.cream, fontFamily: theme.font.body, fontSize: theme.type.small },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 32 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
+  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
 });

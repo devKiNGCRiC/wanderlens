@@ -52,6 +52,8 @@ import { Avatar } from '@/components/Avatar';
 import { ActionSheet } from '@/components/ActionSheet';
 import { ImageViewer } from '@/components/ImageViewer';
 import { SpotPreviewCard } from '@/components/chat/SpotPreviewCard';
+import { friendlyError } from '@/lib/friendlyError';
+import { useToast } from '@/context/ToastProvider';
 
 // Storage bucket that holds group avatar images (read back via a public URL).
 const GROUP_MEDIA_BUCKET = 'group-media';
@@ -79,6 +81,7 @@ type Flags = { is_pinned: boolean; is_muted: boolean; is_favorite: boolean };
  * loads everything on focus, and renders a loading, error or loaded state.
  */
 export default function GroupInfoScreen() {
+  const toast = useToast();
   // `id` is the [id] segment of the URL, i.e. the conversation id.
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -203,7 +206,7 @@ export default function GroupInfoScreen() {
    */
   async function addMember(personId: string) {
     const { error } = await supabase.rpc('add_group_members', { p_conversation_id: id, p_member_ids: [personId] });
-    if (error) { Alert.alert('Could not add member', error.message); return; }
+    if (error) { toast.error(friendlyError(error, "Couldn't add that member. Try again.")); return; }
     setQuery('');
     setResults([]);
     setAddingOpen(false);
@@ -219,7 +222,7 @@ export default function GroupInfoScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: async () => {
         const { error } = await supabase.rpc('remove_group_member', { p_conversation_id: id, p_user_id: member.user_id });
-        if (error) { Alert.alert('Could not remove member', error.message); return; }
+        if (error) { toast.error(friendlyError(error, "Couldn't remove that member. Try again.")); return; }
         load();
       } },
     ]);
@@ -232,7 +235,7 @@ export default function GroupInfoScreen() {
   async function toggleAdmin(member: Member) {
     const makeAdmin = member.role !== 'admin';
     const { error } = await supabase.rpc('set_group_admin', { p_conversation_id: id, p_user_id: member.user_id, p_is_admin: makeAdmin });
-    if (error) { Alert.alert('Could not update role', error.message); return; }
+    if (error) { toast.error(friendlyError(error, "Couldn't change their role. Try again.")); return; }
     load();
   }
 
@@ -246,7 +249,7 @@ export default function GroupInfoScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Leave', style: 'destructive', onPress: async () => {
         const { error } = await supabase.rpc('leave_group_conversation', { p_conversation_id: id });
-        if (error) { Alert.alert('Could not leave', error.message); return; }
+        if (error) { toast.error(friendlyError(error, "Couldn't leave the group. Try again.")); return; }
         router.replace('/(tabs)/chat');
       } },
     ]);
@@ -271,7 +274,7 @@ export default function GroupInfoScreen() {
     setSaving(true);
     const { error } = await supabase.rpc('update_group_info', { p_conversation_id: id, p_name: editName.trim(), p_description: editDescription.trim() || null });
     setSaving(false);
-    if (error) { Alert.alert('Could not save', error.message); return; }
+    if (error) { toast.error(friendlyError(error, "Couldn't save the group. Try again.")); return; }
     setEditing(false);
     load();
   }
@@ -299,14 +302,14 @@ export default function GroupInfoScreen() {
     const { error: uploadError } = await supabase.storage.from(GROUP_MEDIA_BUCKET).upload(fileName, decode(result.assets[0].base64), { contentType: 'image/jpeg' });
     if (uploadError) {
       setUploadingPhoto(false);
-      Alert.alert('Could not upload photo', uploadError.message);
+      toast.error(friendlyError(uploadError, "Couldn't upload the photo. Try again."));
       return;
     }
     // Point the group at the new file only once the upload has succeeded.
     const { data: publicUrlData } = supabase.storage.from(GROUP_MEDIA_BUCKET).getPublicUrl(fileName);
     const { error: rpcError } = await supabase.rpc('set_group_avatar', { p_conversation_id: id, p_avatar_url: publicUrlData.publicUrl });
     setUploadingPhoto(false);
-    if (rpcError) { Alert.alert('Could not save photo', rpcError.message); return; }
+    if (rpcError) { toast.error(friendlyError(rpcError, "Couldn't save the group photo. Try again.")); return; }
     setAvatarUrl(publicUrlData.publicUrl);
   }
 
@@ -330,7 +333,7 @@ export default function GroupInfoScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Clear', style: 'destructive', onPress: async () => {
         const { error } = await supabase.rpc('clear_conversation', { p_conversation_id: id });
-        if (error) Alert.alert('Could not clear chat', error.message);
+        if (error) toast.error(friendlyError(error, "Couldn't clear the chat. Try again."));
         else Alert.alert('Chat cleared');
       } },
     ]);
@@ -376,7 +379,7 @@ export default function GroupInfoScreen() {
         {avatarUrl ? (
           <Image source={{ uri: avatarUrl }} style={StyleSheet.absoluteFill} blurRadius={22} />
         ) : (
-          <LinearGradient colors={['#C9683E', theme.color.duskPurple, 'transparent']} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={theme.gradient.sunsetBannerFade} style={StyleSheet.absoluteFill} />
         )}
         <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={[styles.backBtn, { top: insets.top + 10 }]}>
           <Ionicons name="chevron-back" size={20} color={theme.color.cream} />
@@ -581,48 +584,48 @@ export default function GroupInfoScreen() {
 const styles = StyleSheet.create({
   // Loading / error states
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted, textAlign: 'center' },
+  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center' },
   retryBtn: { marginTop: 12, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 20 },
-  retryText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.gold },
+  retryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   // Banner and floating header buttons
   banner: { height: 130, backgroundColor: theme.color.surface },
-  backBtn: { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(20,23,31,0.55)', alignItems: 'center', justifyContent: 'center' },
-  editBtn: { position: 'absolute', right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(20,23,31,0.55)', alignItems: 'center', justifyContent: 'center' },
+  backBtn: { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.scrim, alignItems: 'center', justifyContent: 'center' },
+  editBtn: { position: 'absolute', right: 16, width: 44, height: 44, borderRadius: theme.radius.pill, backgroundColor: theme.color.scrim, alignItems: 'center', justifyContent: 'center' },
   // Group avatar, title and description
   headerBody: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 20 },
   groupAvatarRing: { marginTop: -50, position: 'relative' },
-  groupAvatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: theme.color.dusk },
+  groupAvatar: { width: 100, height: 100, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: theme.color.dusk },
   groupAvatarImage: { width: '100%', height: '100%' },
-  cameraBadge: { position: 'absolute', bottom: 2, right: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: theme.color.cream, borderWidth: 2, borderColor: theme.color.dusk, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: theme.font.display, fontSize: 20, color: theme.color.cream, marginTop: 12 },
-  subtitle: { fontFamily: theme.font.mono, fontSize: 11, color: theme.color.muted, marginTop: 3 },
-  description: { fontFamily: theme.font.bodyRegular, fontSize: 12.5, color: theme.color.cream, marginTop: 10, textAlign: 'center', lineHeight: 18 },
+  cameraBadge: { position: 'absolute', bottom: 2, right: 2, width: 28, height: 28, borderRadius: theme.radius.pill, backgroundColor: theme.color.cream, borderWidth: 2, borderColor: theme.color.dusk, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.cream, marginTop: 12 },
+  subtitle: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 3 },
+  description: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream, marginTop: 10, textAlign: 'center', lineHeight: 18 },
   // Inline edit form
   editForm: { width: '100%', marginTop: 14, gap: 8 },
-  editInput: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 10, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: 13.5 },
+  editInput: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 10, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: theme.type.small },
   editInputMultiline: { height: 70, textAlignVertical: 'top' },
   editActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   editCancelBtn: { flex: 1, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 10, alignItems: 'center' },
-  editCancelText: { fontFamily: theme.font.bodyRegular, fontSize: 13, color: theme.color.muted },
+  editCancelText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   editSaveBtn: { flex: 1, backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 10, alignItems: 'center' },
-  editSaveText: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.dusk },
+  editSaveText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.dusk },
   // Sections: shared photos, chat settings, add members
   section: { marginBottom: 18 },
-  sectionLabel: { fontFamily: theme.font.mono, fontSize: 10.5, color: theme.color.muted, marginTop: 16, marginBottom: 8 },
+  sectionLabel: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, marginTop: 16, marginBottom: 8 },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   photoCell: { width: '32%', aspectRatio: 1, borderRadius: theme.radius.sm, overflow: 'hidden', backgroundColor: theme.color.surface2 },
   photoCellImage: { width: '100%', height: '100%' },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: theme.color.surface2 },
-  settingText: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: 13.5, color: theme.color.cream },
+  settingText: { flex: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  addIconWrap: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center' },
-  addText: { fontFamily: theme.font.body, fontSize: 14, color: theme.color.gold },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 10, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: 13.5 },
+  addIconWrap: { width: 40, height: 40, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center', justifyContent: 'center' },
+  addText: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.gold },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 10, borderWidth: 1, borderColor: theme.color.surface2, fontFamily: theme.font.bodyRegular, color: theme.color.cream, fontSize: theme.type.small },
   // Member rows, admin badge, leave button
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
-  memberName: { fontFamily: theme.font.body, fontSize: 14, color: theme.color.cream, flex: 1 },
-  adminBadge: { backgroundColor: theme.color.goldBadgeTint, borderRadius: 10, paddingVertical: 3, paddingHorizontal: 9 },
-  adminBadgeText: { fontFamily: theme.font.mono, fontSize: 9.5, color: theme.color.gold },
+  memberName: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream, flex: 1 },
+  adminBadge: { backgroundColor: theme.color.goldBadgeTint, borderRadius: theme.radius.tile, paddingVertical: 3, paddingHorizontal: 9 },
+  adminBadgeText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
   leaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingVertical: 12, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md },
-  leaveBtnText: { fontFamily: theme.font.body, fontSize: 13.5, color: theme.color.ember },
+  leaveBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.ember },
 });

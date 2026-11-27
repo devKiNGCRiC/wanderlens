@@ -20,9 +20,12 @@ import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { PasswordInput } from '@/components/PasswordInput';
+import { friendlyError } from '@/lib/friendlyError';
+import { useToast } from '@/context/ToastProvider';
 
 /** Login screen component (default export = the route). */
 export default function Login() {
+  const toast = useToast();
   // Form fields, plus `loading` to disable the button and show a spinner
   // while the sign-in request is in flight.
   const [email, setEmail] = useState('');
@@ -43,7 +46,7 @@ export default function Login() {
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    if (error) Alert.alert('Login failed', error.message);
+    if (error) toast.error(friendlyError(error, "Couldn't log you in. Try again."));
   }
 
   return (
@@ -77,13 +80,13 @@ export default function Login() {
 // The same auth-form styles are repeated in signup.tsx and forgot-password.tsx.
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', padding: 28 },
-  wordmark: { fontFamily: theme.font.display, fontSize: 22, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
-  title: { fontFamily: theme.font.displayItalic, fontSize: 24, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
+  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
+  title: { fontFamily: theme.font.displayItalic, fontSize: theme.type.h1, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
   // Form fields
-  label: { fontFamily: theme.font.body, fontSize: 13, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: 15, borderWidth: 1, borderColor: theme.color.surface2 },
+  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
+  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
   // Primary button and links
   button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: 15 },
-  link: { marginTop: 20, textAlign: 'center', color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: 13 },
+  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
+  link: { marginTop: 20, textAlign: 'center', color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
 });

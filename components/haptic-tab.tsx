@@ -1,5 +1,5 @@
 /**
- * HapticTab, a bottom-tab button that gives a light haptic tap on iOS.
+ * HapticTab, a bottom-tab button that gives a light haptic tap on press-down.
  *
  * Purpose: a file from the `create-expo-app` starter template (kebab-case
  * name), but unlike most template leftovers it IS still used:
@@ -9,17 +9,17 @@
  * How it works:
  * - Renders React Navigation's `PlatformPressable` with all the props the tab
  *   bar hands it, so press handling, accessibility and ripple stay intact.
- * - Intercepts `onPressIn` to fire a light haptic on iOS only, then calls the
+ * - Intercepts `onPressIn` to fire a light haptic (iOS and Android), then calls the
  *   original `onPressIn` so navigation still happens.
  * - .claude/rules/react-native.md points to this file as the reference
  *   haptic weight for primary actions.
  */
 import { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { PlatformPressable } from '@react-navigation/elements';
-import * as Haptics from 'expo-haptics';
+import { haptics } from '@/lib/haptics';
 
 /**
- * Tab bar button with haptic feedback on press-down (iOS only).
+ * Tab bar button with haptic feedback on press-down.
  * @param props - the standard button props React Navigation's tab bar supplies.
  */
 export function HapticTab(props: BottomTabBarButtonProps) {
@@ -27,10 +27,9 @@ export function HapticTab(props: BottomTabBarButtonProps) {
     <PlatformPressable
       {...props}
       onPressIn={(ev) => {
-        if (process.env.EXPO_OS === 'ios') {
-          // Add a soft haptic feedback when pressing down on the tabs.
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        }
+        // A light tick on press-down, on Android as well as iOS
+        // (lib/haptics.ts picks the right API per platform).
+        haptics.tap();
         props.onPressIn?.(ev);
       }}
     />
