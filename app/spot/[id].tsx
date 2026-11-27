@@ -60,6 +60,7 @@ import { friendlyError } from '@/lib/friendlyError';
 import { haptics } from '@/lib/haptics';
 import { IconButton } from '@/components/IconButton';
 import { LightCard } from '@/components/LightCard';
+import { CreatorCard } from '@/components/CreatorCard';
 
 /** The spot plus creator profile fields, as returned by the get_spot RPC. */
 type SpotDetail = {
@@ -550,6 +551,11 @@ export default function SpotDetail() {
           )}
 
           {/* The viewer's private notes for this spot, with an "Add note" shortcut into the note editor. */}
+          {/* The person behind the spot: why you match, and Connect / Message. */}
+          {spot.created_by && (
+            <CreatorCard userId={spot.created_by} name={creatorHandle} avatarUrl={spot.creator_avatar} />
+          )}
+
           {session && (
             <View style={styles.notesSection}>
               <View style={styles.notesSectionHeader}>
