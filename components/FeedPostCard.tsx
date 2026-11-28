@@ -31,6 +31,9 @@ export type FeedPost = {
   like_count: number; comment_count: number; created_at: string;
   // The creator deleted their account; distance only for the Nearby sort.
   creator_deleted: boolean; distance_m: number | null;
+  // Where the photo was taken (explore_spots, migration 20260951000000). Optional so the
+  // card still works against a database where that migration hasn't run yet.
+  place_label?: string | null;
 };
 
 type Props = {
@@ -70,11 +73,24 @@ function FeedPostCardInner({ post, name, photos, isLiked, isSaved, onLike, onSav
         disabled={post.creator_deleted}
         accessibilityRole="button"
         accessibilityState={{ disabled: post.creator_deleted }}
-        accessibilityLabel={post.creator_deleted ? name : `${name}. Open profile`}
+        accessibilityLabel={[post.creator_deleted ? name : `${name}. Open profile`, post.place_label, post.genre].filter(Boolean).join('. ')}
         onPress={() => post.created_by && onOpenProfile(post.created_by)}>
-        <Avatar uri={post.creator_deleted ? null : post.creator_avatar} label={name} size={30} />
-        <Text style={styles.creatorName}>{name}</Text>
-        {post.genre && <Text style={styles.genre}>· {post.genre}</Text>}
+        <Avatar uri={post.creator_deleted ? null : post.creator_avatar} label={name} size={34} />
+        {/* Two lines: who, then where (and the genre) - for travel photos the place leads. */}
+        <View style={styles.who}>
+          <Text style={styles.creatorName} numberOfLines={1}>{name}</Text>
+          {!!(post.place_label || post.genre) && (
+            <View style={styles.subRow}>
+              {post.place_label ? (
+                <>
+                  <Ionicons name="location-outline" size={11} color={theme.color.muted} />
+                  <Text style={styles.place} numberOfLines={1}>{post.place_label}</Text>
+                </>
+              ) : null}
+              {post.genre ? <Text style={styles.genre} numberOfLines={1}>{post.place_label ? `· ${post.genre}` : post.genre}</Text> : null}
+            </View>
+          )}
+        </View>
         {post.distance_m != null && <Text style={styles.distance}>{formatDistance(post.distance_m)}</Text>}
       </Pressable>
 
@@ -127,8 +143,11 @@ export const FeedPostCard = memo(FeedPostCardInner);
 const styles = StyleSheet.create({
   card: { marginTop: 24, paddingHorizontal: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  who: { flex: 1 },
   creatorName: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
-  genre: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 1 },
+  place: { flexShrink: 1, fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
+  genre: { flexShrink: 0, fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold },
   distance: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted, marginLeft: 'auto' },
   image: { borderRadius: theme.radius.md },
   actionsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
