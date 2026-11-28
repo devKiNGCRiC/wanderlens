@@ -38,7 +38,7 @@
  * - Only the comment's author can edit it; the author OR the spot's owner
  *   can delete it (enforced in the UI here; RLS is the real boundary).
  */
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, Image, Pressable, ScrollView, TextInput, StyleSheet, Alert, Share, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -98,6 +98,10 @@ function groupComments(rows: CommentRow[]) {
  */
 export default function SpotDetail() {
   const toast = useToast();
+  // The comment composer, focused by the comment icon in the action row.
+  const commentInputRef = useRef<TextInput>(null);
+  // Share sheet: send inside Wanderlens, or share outside the app.
+  const [shareSheetVisible, setShareSheetVisible] = useState(false);
   // `id` is the spot id from the URL.
   // `cover`: optional URL of the photo that was tapped to get here, shown
   // in the loading state so the photo carries over (see SpotDetailSkeleton).
@@ -518,22 +522,21 @@ export default function SpotDetail() {
                 <Text style={styles.actionText}>{likeCount}</Text>
               </Pressable>
             </View>
-            <View style={styles.actionBtn}>
+            <Pressable
+              onPress={() => commentInputRef.current?.focus()}
+              style={styles.actionBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}. Write a comment`}
+            >
               <Ionicons name="chatbubble-outline" size={20} color={theme.color.cream} />
               <Text style={styles.actionText}>{comments.length}</Text>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Share this spot" onPress={handleShare} style={styles.actionBtn}>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share this spot" accessibilityHint="Send it to someone on Wanderlens or share it outside the app" onPress={() => setShareSheetVisible(true)} style={styles.actionBtn} hitSlop={8}>
               <Ionicons name="share-outline" size={20} color={theme.color.cream} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Send this spot in a message" onPress={() => router.push({ pathname: '/new-message', params: { shareSpotId: spot.id } })} style={styles.actionBtn}>
-              <Ionicons name="paper-plane-outline" size={19} color={theme.color.cream} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? 'Unsave this spot' : 'Save this spot'} onPress={toggleSave} style={styles.actionBtn}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? 'Unsave this spot' : 'Save this spot'} onPress={toggleSave} style={[styles.actionBtn, styles.saveAction]} hitSlop={8}>
               <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={20} color={saved ? theme.color.gold : theme.color.cream} />
-            </Pressable>
-            <Pressable onPress={viewOnMap} style={[styles.actionBtn, { marginLeft: 'auto' }]}>
-              <Ionicons name="map-outline" size={18} color={theme.color.gold} />
-              <Text style={[styles.actionText, { color: theme.color.gold }]}>Map</Text>
             </Pressable>
           </View>
 
@@ -682,7 +685,7 @@ export default function SpotDetail() {
       )}
       {/* Comment composer pinned at the bottom, padded for the device's safe-area inset. */}
       <View style={[styles.commentInputRow, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-        <TextInput style={styles.commentInput} placeholder={replyingTo ? `Reply to ${replyingTo.handle}...` : 'Add a comment...'} placeholderTextColor={theme.color.muted} value={commentText} onChangeText={setCommentText} />
+        <TextInput ref={commentInputRef} style={styles.commentInput} placeholder={replyingTo ? `Reply to ${replyingTo.handle}...` : 'Add a comment...'} placeholderTextColor={theme.color.muted} value={commentText} onChangeText={setCommentText} />
         <Pressable hitSlop={3} accessibilityRole="button" accessibilityLabel="Post comment" onPress={submitComment} style={styles.sendBtn}><Ionicons name="send" size={17} color={theme.color.dusk} /></Pressable>
       </View>
 
@@ -690,6 +693,15 @@ export default function SpotDetail() {
       <ImageViewer visible={viewerVisible} uri={viewerIndex === 0 ? (styledPhotoUrl ?? photos[0]?.photo_url) : photos[viewerIndex]?.photo_url} onClose={() => setViewerVisible(false)} />
 
       {/* Comment action sheet: Edit is offered only on your own comment; Delete always (sheet opens only for author or spot owner). */}
+      <ActionSheet
+        visible={shareSheetVisible}
+        onClose={() => setShareSheetVisible(false)}
+        title="Share this spot"
+        options={[
+          { key: 'send', label: 'Send to someone on Wanderlens', icon: 'paper-plane-outline', onPress: () => router.push({ pathname: '/new-message', params: { shareSpotId: spot.id } }) },
+          { key: 'out', label: 'Share outside the app', icon: 'share-social-outline', onPress: () => setTimeout(handleShare, 300) },
+        ]}
+      />
       <ActionSheet
         visible={!!commentActionTarget}
         onClose={() => setCommentActionTarget(null)}
@@ -707,6 +719,7 @@ export default function SpotDetail() {
 
 // Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
 const styles = StyleSheet.create({
+  saveAction: { marginLeft: 'auto' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // Load-error state (matches the Retry pattern in app/(tabs)/chat.tsx)
   errorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', paddingHorizontal: 40 },
