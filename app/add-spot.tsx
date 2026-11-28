@@ -46,7 +46,7 @@
  * - Switching location mode clears any already-resolved location.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, Image, StyleSheet, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, Image, StyleSheet, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useRouter, useFocusEffect, useLocalSearchParams, useNavigation, Stack } from 'expo-router';
@@ -58,7 +58,9 @@ import { useAuth } from '@/context/AuthProvider';
 import { generateCaption } from '@/lib/ai';
 import { placeDetails, geocodePlace, type PlaceDetails } from '@/lib/geocoding';
 import { LocationDetailsCard } from '@/components/LocationDetailsCard';
-import { FieldLabel } from '@/components/FieldLabel';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { TextField } from '@/components/TextField';
 import { stillNeeded } from '@/lib/validation';
 import { haversineMeters } from '@/lib/clusterSpots';
 import { ScreenBackground } from '@/components/ScreenBackground';
@@ -191,6 +193,8 @@ export default function AddSpot() {
   const [showMissing, setShowMissing] = useState(false);
   // Optional "Gear & tips" note for the spot (tripod, filters, timing).
   const [gearTips, setGearTips] = useState('');
+  // "More details" fold: opened by the user, or shown anyway once any optional field has a value.
+  const [moreOpen, setMoreOpen] = useState(false);
   // Which photo's camera settings are open in PhotoSettingsSheet, if any.
   const [settingsFor, setSettingsFor] = useState<number | null>(null);
 
@@ -672,6 +676,8 @@ export default function AddSpot() {
 
   // Layout: custom top bar, then a keyboard-aware scrolling form with
   // photo, style, AI caption, title, location, genre, time, tips, and save.
+  const moreVisible = moreOpen || !!(timeOfDay || bestTime.trim() || description.trim() || gearTips.trim());
+
   return (
     <ScreenBackground>
       {/* Hide the native modal header (this screen draws its own top bar); no swipe-to-dismiss while a save is uploading. */}
@@ -698,13 +704,17 @@ export default function AddSpot() {
           </Pressable>
         </View>
       ) : (
-      /* KeyboardAwareScrollView scrolls the focused TextInput above the keyboard. */
+      /* KeyboardAwareScrollView scrolls the focused TextInput above the keyboard.
+         The form is one screen (the styled cover preview must stay mounted:
+         it's the view captured on save) in three numbered sections, with the
+         optional details folded away and Save pinned at the bottom. */
+      <>
       <KeyboardAwareScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={80}>
-        {/* Photos: cover preview plus the thumbnail strip once chosen, otherwise Camera (geo-tag camera) and Library buttons. */}
-        <FieldLabel text={photos.length > 1 ? 'Photos' : 'Photo'} missing={showMissing && !hero} style={styles.label} />
+        {/* 1. Photos: cover preview plus the thumbnail strip once chosen, otherwise Camera (geo-tag camera) and Library buttons. */}
+        <SectionHeader n={1} title={photos.length > 1 ? 'Photos' : 'Photo'} />
         {hero ? (
           <>
-            <Image source={{ uri: hero }} style={styles.preview} />
+            <Image source={{ uri: hero }} style={styles.preview} accessibilityLabel="Cover photo" />
             <PhotoPickerStrip
               uris={photos.map((p) => p.uri)}
               onMakeCover={makeCover}
@@ -716,16 +726,19 @@ export default function AddSpot() {
             />
           </>
         ) : (
-          <View style={styles.photoButtons}>
-            <Pressable style={styles.photoBtn} onPress={() => router.push('/spot-camera')}><Text style={styles.photoBtnText}>Camera</Text></Pressable>
-            <Pressable style={styles.photoBtn} onPress={pickFromLibrary}><Text style={styles.photoBtnText}>Library</Text></Pressable>
-          </View>
+          <>
+            <View style={styles.photoButtons}>
+              <Button label="Camera" icon="camera-outline" variant="secondary" style={styles.flex} haptic={false} onPress={() => router.push('/spot-camera')} accessibilityLabel="Take a geo-tagged photo" />
+              <Button label="Library" icon="images-outline" variant="secondary" style={styles.flex} haptic={false} onPress={pickFromLibrary} accessibilityLabel="Choose photos from your library" />
+            </View>
+            {showMissing && <InlineError text="Add at least one photo." />}
+          </>
         )}
 
         {/* Optional photo style, applied to the cover. The styled preview is also the View captured on save. */}
         {hero && (
           <>
-            <Text style={styles.label}>{photos.length > 1 ? 'Style the cover (optional)' : 'Add a style (optional)'}</Text>
+            <Text style={styles.subLabel}>{photos.length > 1 ? 'Style the cover' : 'Add a style'} <Text style={styles.optional}>optional</Text></Text>
             <PhotoStylePicker value={photoStyle} onChange={setPhotoStyle} />
             {/* An older style can't be re-applied: offer keep or remove (it goes anyway if the cover changes). */}
             {isEdit && hasOldStyle && photoStyle === 'none' && (
@@ -739,57 +752,49 @@ export default function AddSpot() {
                 <View style={styles.stylePreviewWrap}>
                   <PhotoStyleFrame photoUri={framedUri} style={photoStyle} caption={styleCaption} captionFont={styleCaptionFont} size={Math.min(width - 96, 280)} innerRef={stylePreviewRef} />
                 </View>
-                <TextInput
-                  style={[styles.input, { marginTop: 14 }]}
-                  placeholder="Caption on the photo (optional)"
-                  placeholderTextColor={theme.color.muted}
+                <TextField
+                  label="Caption on the photo"
+                  optional
+                  placeholder="e.g. First light, Ziro"
                   value={styleCaption}
                   onChangeText={setStyleCaption}
                   maxLength={80}
                 />
-                <Text style={[styles.label, { marginTop: 14 }]}>Caption font</Text>
+                <Text style={styles.subLabel}>Caption font</Text>
                 <CaptionFontPicker value={styleCaptionFont} onChange={setStyleCaptionFont} />
               </>
             )}
           </>
         )}
 
-        {/* AI caption assistant, only offered once there is a photo to describe. */}
-        {hero && (
-          <Pressable onPress={handleSuggestCaption} style={styles.aiSuggestBtn} disabled={generatingCaption}>
-            {generatingCaption ? <ActivityIndicator color={theme.color.gold} size="small" /> : <Text style={styles.aiSuggestText}>✨ Suggest title & description</Text>}
-          </Pressable>
-        )}
-
-        <FieldLabel text="Title" missing={showMissing && !title.trim()} style={styles.label} />
-        <TextInput style={styles.input} placeholder="e.g. Marina Overlook" placeholderTextColor={theme.color.muted} value={title} onChangeText={setTitle} />
-
-        {/* Location: mode toggle between GPS ("I'm here now") and search ("From another trip"). Edit mode only fine-tunes. */}
-        <FieldLabel text="Location" missing={showMissing && !resolvedLocation} style={styles.label} />
+        {/* 2. Where: GPS ("I'm here now") or search ("From another trip"). Edit mode only fine-tunes. */}
+        <SectionHeader n={2} title="Where" />
         {!isEdit && (
-        <View style={styles.modeRow}>
-          <Pressable onPress={() => switchMode('here')} style={[styles.modeChip, locationMode === 'here' && styles.chipSelected]}>
-            <Text style={[styles.chipText, locationMode === 'here' && styles.chipTextSelected]}>I&apos;m here now</Text>
-          </Pressable>
-          <Pressable onPress={() => switchMode('remote')} style={[styles.modeChip, locationMode === 'remote' && styles.chipSelected]}>
-            <Text style={[styles.chipText, locationMode === 'remote' && styles.chipTextSelected]}>From another trip</Text>
-          </Pressable>
-        </View>
+          <View style={styles.modeRow}>
+            <Chip label="I'm here now" icon="navigate-outline" selected={locationMode === 'here'} onPress={() => switchMode('here')} />
+            <Chip label="From another trip" icon="airplane-outline" selected={locationMode === 'remote'} onPress={() => switchMode('remote')} />
+          </View>
         )}
 
         {/* The action for the active mode: a GPS detect button, or a search box with a Find button. */}
         {isEdit ? null : locationMode === 'here' ? (
-          <Pressable onPress={detectCurrentLocation} style={styles.locationActionBtn} disabled={resolvingLocation}>
-            {resolvingLocation ? <ActivityIndicator color={theme.color.gold} size="small" /> : <Text style={styles.locationActionText}>📍 Detect my location</Text>}
-          </Pressable>
+          <Button label="Detect my location" icon="locate-outline" variant="secondary" size="sm" style={styles.locationAction} loading={resolvingLocation} onPress={detectCurrentLocation} />
         ) : (
           <View style={styles.searchRow}>
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Search a place, e.g. Kedarnath" placeholderTextColor={theme.color.muted} value={placeQuery} onChangeText={setPlaceQuery} onSubmitEditing={searchPlace} />
-            <Pressable onPress={searchPlace} style={styles.searchBtn} disabled={resolvingLocation}>
-              {resolvingLocation ? <ActivityIndicator color={theme.color.dusk} size="small" /> : <Text style={styles.searchBtnText}>Find</Text>}
-            </Pressable>
+            <View style={styles.flex}>
+              <TextField
+                placeholder="Search a place, e.g. Kedarnath"
+                accessibilityLabel="Search a place"
+                value={placeQuery}
+                onChangeText={setPlaceQuery}
+                onSubmitEditing={searchPlace}
+                returnKeyType="search"
+              />
+            </View>
+            <Button label="Find" size="sm" style={styles.findBtn} loading={resolvingLocation} onPress={searchPlace} />
           </View>
         )}
+        {showMissing && !resolvedLocation && <InlineError text="Set where this spot is." />}
 
         {/* Once a location is resolved: the editable place name, its address and exact coordinates, then map fine-tuning. */}
         {resolvedLocation && (
@@ -809,73 +814,108 @@ export default function AddSpot() {
         )}
         {/* In search mode with nothing resolved yet, the map picker is offered as the third way in. */}
         {!isEdit && !resolvedLocation && locationMode === 'remote' && (
-          <Pressable onPress={openLocationPicker} style={styles.fineTuneBtn}>
+          <Pressable onPress={openLocationPicker} style={styles.fineTuneBtn} accessibilityRole="button">
             <Ionicons name="map-outline" size={14} color={theme.color.gold} />
-            <Text style={styles.fineTuneText}>Or pick location directly on map</Text>
+            <Text style={styles.fineTuneText}>Or pick the spot on a map</Text>
           </Pressable>
         )}
+
+        {/* 3. About this spot: AI suggestion, title, genre, then the optional extras. */}
+        <SectionHeader n={3} title="About this spot" />
+        {/* AI caption assistant, only offered once there is a photo to describe. */}
+        {hero && (
+          <Button
+            label="Suggest a title & description"
+            icon="sparkles-outline"
+            variant="secondary"
+            size="sm"
+            haptic={false}
+            loading={generatingCaption}
+            onPress={handleSuggestCaption}
+            accessibilityHint="Uses AI to describe your cover photo. You can edit the result."
+          />
+        )}
+
+        <TextField
+          label="Title"
+          placeholder="e.g. Marina Overlook"
+          value={title}
+          onChangeText={setTitle}
+          error={showMissing && !title.trim() ? 'Give your spot a title.' : null}
+          maxLength={120}
+        />
 
         {/* Genre chips. "Custom" sets genre to '' and shows a free-text field that edits it directly. */}
-        <FieldLabel text="Genre" missing={showMissing && !genre?.trim()} style={styles.label} />
+        <Text style={styles.subLabel}>Genre</Text>
         <View style={styles.row}>
           {[...CORE_GENRES, ...(showMoreGenres ? MORE_GENRES : [])].map((g) => (
-            <Pressable key={g} onPress={() => { setGenre(g); setCustomMode(false); }} style={[styles.chip, genre === g && styles.chipSelected]}>
-              <Text style={[styles.chipText, genre === g && styles.chipTextSelected]}>{g}</Text>
-            </Pressable>
+            <Chip key={g} label={g} selected={!customMode && genre === g} onPress={() => { setGenre(g); setCustomMode(false); }} />
           ))}
-          {!showMoreGenres && <Pressable onPress={() => setShowMoreGenres(true)} style={styles.chip}><Text style={styles.chipText}>More +</Text></Pressable>}
-          <Pressable onPress={() => { setCustomMode(true); setGenre(''); }} style={[styles.chip, customMode && styles.chipSelected]}>
-            <Text style={[styles.chipText, customMode && styles.chipTextSelected]}>Custom</Text>
-          </Pressable>
+          {!showMoreGenres && <Chip label="More" icon="add" selected={false} onPress={() => setShowMoreGenres(true)} accessibilityLabel="Show more genres" />}
+          <Chip label="Custom" icon="create-outline" selected={customMode} onPress={() => { setCustomMode(true); setGenre(''); }} />
         </View>
         {customMode && (
-          <TextInput style={[styles.input, { marginTop: 10 }]} placeholder="Type your own genre" placeholderTextColor={theme.color.muted} value={genre ?? ''} onChangeText={setGenre} />
+          <TextField placeholder="Type your own genre" accessibilityLabel="Your own genre" value={genre ?? ''} onChangeText={setGenre} maxLength={40} />
         )}
+        {showMissing && !genre?.trim() && <InlineError text="Pick a genre." />}
 
-        {/* Time of day: optional single-select chips. */}
-        <Text style={styles.label}>Time of day</Text>
-        <View style={styles.row}>
-          {TIME_PERIODS.map((t) => (
-            <Pressable key={t} onPress={() => setTimeOfDay(t)} style={[styles.chip, timeOfDay === t && styles.chipSelected]}>
-              <Text style={[styles.chipText, timeOfDay === t && styles.chipTextSelected]}>{t}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {/* Free-text shooting tips: best time and description. */}
-        <Text style={styles.label}>Best time to shoot</Text>
-        <TextInput style={styles.input} placeholder="e.g. 6:10 AM · golden hour" placeholderTextColor={theme.color.muted} value={bestTime} onChangeText={setBestTime} />
-
-        <Text style={styles.label}>Description (optional)</Text>
-        <TextInput style={[styles.input, styles.multiline]} placeholder="Any tips for other photographers?" placeholderTextColor={theme.color.muted} value={description} onChangeText={setDescription} multiline />
-
-        {/* What EXIF can't capture. Each photo's own settings are on its thumbnail's aperture button. */}
-        <Text style={styles.label}>Gear & tips (optional)</Text>
-        <TextInput
-          style={[styles.input, styles.multiline]}
-          placeholder="e.g. Tripod, 6-stop ND filter, arrive 20 min before sunrise"
-          placeholderTextColor={theme.color.muted}
-          value={gearTips}
-          onChangeText={setGearTips}
-          multiline
-          maxLength={500}
-        />
-        {gearTips.length > 400 ? <Text style={styles.counter}>{gearTips.length}/500</Text> : null}
-
-        {/* Submit button; disabled and showing a spinner while uploading. */}
-        <Pressable
-          style={[styles.submit, isEdit && !dirty && !saving && styles.submitDisabled]}
-          onPress={handleSubmit}
-          disabled={saving || (isEdit && !dirty)}
-          accessibilityRole="button"
-          accessibilityState={{ busy: saving, disabled: saving || (isEdit && !dirty) }}
-          accessibilityLabel={uploadProgress ? `Uploading photo ${uploadProgress.done + 1} of ${uploadProgress.total}` : isEdit ? (dirty ? 'Save changes' : 'Save changes, no changes yet') : 'Save spot'}
-        >
-          {uploadProgress ? (
-            <Text style={styles.submitText}>Uploading {uploadProgress.done + 1}/{uploadProgress.total}…</Text>
-          ) : saving ? <ActivityIndicator color={theme.color.dusk} /> : <Text style={styles.submitText}>{isEdit ? 'Save changes' : 'Save spot'}</Text>}
-        </Pressable>
+        {/* Optional extras, folded away until asked for (or already filled in). */}
+        {moreVisible ? (
+          <>
+            <Text style={styles.subLabel}>Time of day <Text style={styles.optional}>optional</Text></Text>
+            <View style={styles.row}>
+              {TIME_PERIODS.map((t) => (
+                <Chip key={t} label={t} selected={timeOfDay === t} onPress={() => setTimeOfDay(timeOfDay === t ? null : t)} />
+              ))}
+            </View>
+            <TextField label="Best time to shoot" optional placeholder="e.g. 6:10 AM · golden hour" value={bestTime} onChangeText={setBestTime} maxLength={80} />
+            <TextField
+              label="Description"
+              optional
+              placeholder="Any tips for other photographers?"
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              textAlignVertical="top"
+              maxLength={1000}
+            />
+            {/* What EXIF can't capture. Each photo's own settings are on its thumbnail's aperture button. */}
+            <TextField
+              label="Gear & tips"
+              optional
+              placeholder="e.g. Tripod, 6-stop ND filter, arrive 20 min before sunrise"
+              value={gearTips}
+              onChangeText={setGearTips}
+              multiline
+              textAlignVertical="top"
+              maxLength={500}
+              hint={gearTips.length > 400 ? `${gearTips.length}/500` : null}
+            />
+          </>
+        ) : (
+          <Pressable onPress={() => setMoreOpen(true)} style={styles.moreRow} accessibilityRole="button" accessibilityLabel="Add more details: time of day, best time, description, gear and tips">
+            <Ionicons name="add-circle-outline" size={18} color={theme.color.gold} />
+            <View style={styles.flex}>
+              <Text style={styles.moreTitle}>More details</Text>
+              <Text style={styles.moreHint}>Time of day, best time, description, gear & tips</Text>
+            </View>
+            <Ionicons name="chevron-down" size={18} color={theme.color.muted} />
+          </Pressable>
+        )}
       </KeyboardAwareScrollView>
+
+      {/* Save, pinned at the bottom so it's always one tap away. */}
+      <View style={[styles.saveBar, { paddingBottom: insets.bottom + theme.space[3] }]}>
+        <Button
+          label={uploadProgress ? `Uploading ${uploadProgress.done + 1}/${uploadProgress.total}…` : isEdit ? 'Save changes' : 'Save spot'}
+          onPress={handleSubmit}
+          loading={saving && !uploadProgress}
+          disabled={saving || (isEdit && !dirty)}
+          haptic="success"
+          accessibilityLabel={uploadProgress ? `Uploading photo ${uploadProgress.done + 1} of ${uploadProgress.total}` : isEdit ? (dirty ? 'Save changes' : 'Save changes, no changes yet') : 'Save spot'}
+        />
+      </View>
+      </>
       )}
       {/* One photo's camera settings, opened from its thumbnail. */}
       <PhotoSettingsSheet
@@ -889,6 +929,26 @@ export default function AddSpot() {
         }}
       />
     </ScreenBackground>
+  );
+}
+
+/** A numbered section heading: "1  Photos". */
+function SectionHeader({ n, title }: { n: number; title: string }) {
+  return (
+    <View style={styles.sectionHeader} accessibilityRole="header" accessible accessibilityLabel={`Step ${n}, ${title}`}>
+      <View style={styles.sectionNumber}><Text style={styles.sectionNumberText}>{n}</Text></View>
+      <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+  );
+}
+
+/** A short ember message under a part of the form that still needs something. */
+function InlineError({ text }: { text: string }) {
+  return (
+    <View style={styles.inlineError} accessibilityLiveRegion="polite">
+      <Ionicons name="alert-circle" size={14} color={theme.color.ember} />
+      <Text style={styles.inlineErrorText}>{text}</Text>
+    </View>
   );
 }
 
@@ -910,38 +970,18 @@ const styles = StyleSheet.create({
   backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
   topBarTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   // Form layout, labels, inputs, and chips
-  container: { padding: 24, paddingBottom: 60, paddingTop: 4 },
-  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginTop: 18, marginBottom: 8 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 12, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
-  multiline: { height: 90, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2 },
-  chipSelected: { backgroundColor: theme.color.gold, borderColor: theme.color.gold },
-  chipText: { color: theme.color.cream, fontSize: theme.type.small, fontFamily: theme.font.bodyRegular },
-  chipTextSelected: { color: theme.color.dusk, fontFamily: theme.font.body },
+  container: { paddingHorizontal: theme.space[6], paddingBottom: theme.space[8], paddingTop: theme.space[1] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2] },
   // Photo picker, preview, style preview, and AI suggest button
-  photoButtons: { flexDirection: 'row', gap: 12 },
-  photoBtn: { flex: 1, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.sm, paddingVertical: 24, alignItems: 'center' },
-  photoBtnText: { color: theme.color.cream, fontFamily: theme.font.body },
-  preview: { width: '100%', height: 200, borderRadius: theme.radius.sm, marginBottom: 6 },
+  photoButtons: { flexDirection: 'row', gap: theme.space[3] },
+  preview: { width: '100%', height: 220, borderRadius: theme.radius.md, marginBottom: theme.space[2] },
   stylePreviewWrap: { alignItems: 'center', marginTop: 14 },
-  aiSuggestBtn: { marginTop: 10, borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.pill, paddingVertical: 9, alignItems: 'center' },
-  aiSuggestText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   // Location section
-  modeRow: { flexDirection: 'row', gap: 8 },
-  modeChip: { flex: 1, paddingVertical: 10, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.surface2, alignItems: 'center' },
-  locationActionBtn: { marginTop: 10, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.sm, paddingVertical: 13, alignItems: 'center' },
-  locationActionText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
-  searchRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  searchBtn: { backgroundColor: theme.color.gold, borderRadius: theme.radius.sm, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  searchBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.dusk },
+  modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2] },
+  searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: theme.space[2] },
   fineTuneBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   fineTuneText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.gold, textDecorationLine: 'underline' },
   // Submit button
-  submit: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  counter: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, textAlign: 'right', marginTop: 4 },
-  submitText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
-  submitDisabled: { opacity: 0.5 },
   // Edit mode loading / error
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   centerText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginBottom: 16 },
@@ -951,4 +991,19 @@ const styles = StyleSheet.create({
   centerLinkText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   oldStyleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   oldStyleText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.cream },
+  flex: { flex: 1 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.space[3], marginTop: theme.space[7], marginBottom: theme.space[3] },
+  sectionNumber: { width: 24, height: 24, borderRadius: theme.radius.pill, borderWidth: 1.5, borderColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
+  sectionNumberText: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.gold },
+  sectionTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
+  subLabel: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream, marginTop: theme.space[5], marginBottom: theme.space[2] },
+  optional: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted },
+  locationAction: { alignSelf: 'flex-start', marginTop: theme.space[3] },
+  findBtn: { marginBottom: 3 },
+  inlineError: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: theme.space[2] },
+  inlineErrorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.ember },
+  moreRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space[3], marginTop: theme.space[5], minHeight: 56, paddingHorizontal: theme.space[4], borderRadius: theme.radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.color.surface2 },
+  moreTitle: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
+  moreHint: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 2 },
+  saveBar: { paddingHorizontal: theme.space[6], paddingTop: theme.space[3], backgroundColor: theme.color.dusk, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.surface2 },
 });
