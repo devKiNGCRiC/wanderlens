@@ -33,6 +33,7 @@ import { useAuth } from '@/context/AuthProvider';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { ConversationRow, type ConversationSummary } from '@/components/chat/ConversationRow';
 import { flagDeletedConversationPeers } from '@/lib/profiles';
+import { EmptyState } from '@/components/EmptyState';
 
 /**
  * Archived chats list. Default export because expo-router turns every
@@ -112,7 +113,7 @@ export default function ArchivedScreen() {
             </View>
           )}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListEmptyComponent={<Text style={styles.emptyText}>No archived chats.</Text>}
+          ListEmptyComponent={<EmptyState icon="archive-outline" message="No archived chats. Long-press a chat in your inbox to archive it." />}
         />
       )}
     </ScreenBackground>
@@ -132,5 +133,4 @@ const styles = StyleSheet.create({
   unarchiveBtn: { alignSelf: 'flex-start', marginLeft: 62, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 5, paddingHorizontal: 12 },
   unarchiveText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.gold },
   // Empty state
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
 });

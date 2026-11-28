@@ -26,6 +26,7 @@ import { useAuth } from '@/context/AuthProvider';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { ActionSheet } from '@/components/ActionSheet';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
+import { EmptyState } from '@/components/EmptyState';
 
 /**
  * One row from the `notes` table select below. `spots` is the embedded linked
@@ -148,7 +149,7 @@ export default function Notes() {
             </Pressable>
           );
         }}
-        ListEmptyComponent={!loading ? <Text style={styles.emptyText}>No notes yet — jot down your next destination list, camera settings, or anything else worth remembering.</Text> : null}
+        ListEmptyComponent={!loading ? <EmptyState icon="document-text-outline" message="No notes yet. Jot down a shot list, camera settings or the next place on your list." actionLabel="Write a note" onAction={() => router.push('/note-editor')} /> : null}
       />
 
       {/* Long-press action sheet for the selected note. */}
@@ -183,5 +184,4 @@ const styles = StyleSheet.create({
   spotBadgeImage: { width: 18, height: 18, borderRadius: theme.radius.sm },
   spotBadgeText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, flexShrink: 1 },
   noteTime: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40, lineHeight: 19 },
 });

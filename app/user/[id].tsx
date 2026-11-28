@@ -27,7 +27,8 @@
  *   profile.
  */
 import { useState, useCallback } from 'react';
-import { View, Text, Image, Pressable, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,6 +44,7 @@ import { flagEmoji, COUNTRIES } from '@/constants/countries';
 import { formatUserType } from '@/lib/formatUserType';
 import { TripStatusLine } from '@/components/TripStatusLine';
 import { spotHref } from '@/lib/spotLinks';
+import { useToast } from '@/context/ToastProvider';
 
 /** A user's public profile row from the profiles table. */
 type PublicProfile = {
@@ -67,6 +69,7 @@ type ConnState = { id: string | null; status: 'none' | 'pending' | 'accepted'; i
  * the header, connection/message actions and the captures grid.
  */
 export default function PublicProfile() {
+  const toast = useToast();
   // `id` is the profile owner's user id from the URL.
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -162,7 +165,7 @@ export default function PublicProfile() {
   }
   /** Shared alert for a connection/block action that the server rejected. */
   function showActionError() {
-    Alert.alert('Something went wrong', 'Check your connection and try again.');
+    toast.error("That didn't go through. Check your connection and try again.");
   }
   /**
    * Opens a one-to-one chat with this user. The RPC returns the existing direct
@@ -199,8 +202,8 @@ export default function PublicProfile() {
   async function submitReport(reason: string) {
     if (!id) return;
     const { error } = await supabase.rpc('report_content', { p_target_type: 'user', p_target_id: id, p_reason: reason });
-    if (error) Alert.alert('Report not sent', 'Check your connection and try again.');
-    else Alert.alert('Reported', "Thanks — we'll review this.");
+    if (error) toast.error("Couldn't send the report. Check your connection and try again.");
+    else toast.success("Thanks. We'll review this.");
   }
   /** Opens the "..." menu (Block / Report). */
   function openMenu() {

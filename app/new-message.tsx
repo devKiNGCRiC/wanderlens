@@ -31,6 +31,7 @@ import { useAuth } from '@/context/AuthProvider';
 import { Avatar } from '@/components/Avatar';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { ConversationRow, type ConversationSummary } from '@/components/chat/ConversationRow';
+import { EmptyState } from '@/components/EmptyState';
 
 /** One search result row from the `profiles` table. */
 type Person = { id: string; username: string | null; full_name: string | null; avatar_url: string | null };
@@ -221,7 +222,7 @@ export default function NewMessageScreen() {
         }}
         ListEmptyComponent={
           !loading && query.trim().length >= 2 ? (
-            <Text style={styles.emptyText}>No one found.</Text>
+            <EmptyState compact icon="search-outline" message="No one by that name. Try their username instead." />
           ) : null
         }
       />
@@ -239,7 +240,6 @@ const styles = StyleSheet.create({
   conversationRowWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontFamily: theme.font.body, fontSize: theme.type.body, color: theme.color.cream },
   username: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 2 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginTop: 30 },
   searchErrorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
   searchErrorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted },
   searchRetryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },

@@ -35,6 +35,8 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { Avatar } from '@/components/Avatar';
 import { ActionSheet } from '@/components/ActionSheet';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { useToast } from '@/context/ToastProvider';
 
 /**
  * One row returned by the `get_notifications` RPC. `related_id` points at the
@@ -94,6 +96,7 @@ function badgeColorFor(type: string): string {
  * handles tap (navigate), long-press (delete sheet) and Clear all.
  */
 export default function NotificationsScreen() {
+  const toast = useToast();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // Re-syncs the unread badge count held in NotificationsProvider.
@@ -173,7 +176,7 @@ export default function NotificationsScreen() {
     setItems((prev) => prev.filter((n) => n.id !== item.id));
     const { error } = await supabase.rpc('delete_notification', { p_id: item.id });
     if (error) {
-      Alert.alert('Could not delete', 'Please try again.');
+      toast.error("Couldn't delete that notification. Try again.");
       load();
       return;
     }
@@ -196,7 +199,7 @@ export default function NotificationsScreen() {
           setItems([]);
           const { error } = await supabase.rpc('clear_all_notifications');
           if (error) {
-            Alert.alert('Could not clear', 'Please try again.');
+            toast.error("Couldn't clear your notifications. Try again.");
             setItems(previous);
             return;
           }
@@ -233,14 +236,11 @@ export default function NotificationsScreen() {
         </View>
       ) : loadError ? (
         <View style={styles.centerFill}>
-          <Text style={styles.emptyText}>Couldn&apos;t load notifications.</Text>
-          <Pressable onPress={load} style={styles.retryBtn}>
-            <Text style={styles.retryText}>Retry</Text>
-          </Pressable>
+          <ErrorState message="Couldn't load your notifications. Check your connection." onRetry={load} />
         </View>
       ) : items.length === 0 ? (
         <View style={styles.centerFill}>
-          <Text style={styles.emptyText}>No notifications yet — connect with more travelers to see activity here.</Text>
+          <EmptyState icon="notifications-outline" message="All quiet for now. Likes, comments and connection requests will show up here." actionLabel="Find people" onAction={() => router.push('/connect')} />
         </View>
       ) : (
         <FlatList
@@ -305,9 +305,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
   // Loading / empty / error states
   centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.muted, textAlign: 'center', lineHeight: 20 },
-  retryBtn: { marginTop: 16, borderWidth: 1, borderColor: theme.color.surface2, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 20 },
-  retryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   // Notification row
   listContent: { paddingHorizontal: 16, paddingBottom: 40 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.color.surface2 },

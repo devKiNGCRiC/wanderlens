@@ -31,6 +31,7 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
 import { TrailMap } from '@/components/TrailMap';
 import { LegLabel, TrailPlanSummary } from '@/components/TrailPlan';
+import { EmptyState } from '@/components/EmptyState';
 
 /** One stop inside a saved trail's JSON `stops` value: the spot fields captured at save time, plus the AI tip. */
 type TrailStop = { id: string; title: string; photo_url: string | null; genre: string | null; time_of_day: string | null; best_time: string | null; tip: string; lat?: number | null; lng?: number | null };
@@ -158,7 +159,7 @@ export default function MyTrails() {
             </View>
           );
         }}
-        ListEmptyComponent={<Text style={styles.emptyText}>No saved trails yet — generate one and tap Save.</Text>}
+        ListEmptyComponent={<EmptyState icon="trail-sign-outline" message="No saved trails yet. Build one from real community spots and save it for the day you go." actionLabel="Build a trail" onAction={() => router.push('/trail-generator')} />}
       />
     </ScreenBackground>
   );
@@ -190,5 +191,4 @@ const styles = StyleSheet.create({
   // Delete action and empty state
   deleteBtn: { marginTop: 12, alignSelf: 'flex-start' },
   deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: theme.type.caption },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
 });

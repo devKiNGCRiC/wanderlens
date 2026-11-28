@@ -26,6 +26,7 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { Avatar } from '@/components/Avatar';
 import { formatUserType } from '@/lib/formatUserType';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
+import { EmptyState } from '@/components/EmptyState';
 
 /** One row of get_spot_likers. */
 type Liker = {
@@ -166,7 +167,7 @@ export default function SpotLikesScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.color.gold} style={styles.footer} /> : null}
-          ListEmptyComponent={<Text style={styles.emptyText}>No likes yet. Be the first to appreciate this spot.</Text>}
+          ListEmptyComponent={<EmptyState icon="heart-outline" message="No likes yet. Be the first to appreciate this spot." />}
         />
       )}
     </ScreenBackground>
@@ -188,7 +189,6 @@ const styles = StyleSheet.create({
   time: { fontFamily: theme.font.mono, fontSize: theme.type.caption, color: theme.color.muted },
   separator: { height: 1, backgroundColor: theme.color.surface2 },
   footer: { marginVertical: 16 },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
   errorText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginBottom: 16 },
   retryBtn: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.lg, paddingHorizontal: 24 },
   retryText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },

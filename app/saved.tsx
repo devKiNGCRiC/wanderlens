@@ -28,6 +28,7 @@ import { PolaroidGridItem, rotationFor } from '@/components/PolaroidGridItem';
 import { PolaroidGridSkeleton } from '@/components/skeletons/PolaroidGridSkeleton';
 import { fetchSpotPhotos } from '@/lib/spotPhotos';
 import { spotHref } from '@/lib/spotLinks';
+import { EmptyState } from '@/components/EmptyState';
 
 /** One row returned by the `get_saved_spots` RPC: just enough to draw a grid card. */
 type SavedSpot = { id: string; title: string; photo_url: string | null; genre: string | null };
@@ -93,7 +94,7 @@ export default function SavedScreen() {
           <PolaroidGridItem photoUrl={item.photo_url} caption={item.title} rotate={rotationFor(index)} photoCount={photoCounts.get(item.id) ?? 1} onPress={() => router.push(spotHref(item.id, item.photo_url))} />
         )}
         ListHeaderComponent={loading ? <PolaroidGridSkeleton /> : null}
-        ListEmptyComponent={!loading ? <Text style={styles.emptyText}>Nothing saved yet — tap the bookmark icon on any spot to save it here.</Text> : null}
+        ListEmptyComponent={!loading ? <EmptyState icon="bookmark-outline" message="Nothing saved yet. Tap the bookmark on any spot to keep it here for your next trip." actionLabel="Explore spots" onAction={() => router.push('/')} /> : null}
       />
     </ScreenBackground>
   );
@@ -104,5 +105,4 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
   backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
   heading: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', padding: 40 },
 });
