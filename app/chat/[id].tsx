@@ -80,6 +80,10 @@ import { placeLabel } from '@/lib/geocoding';
 import { saveRemoteMediaToGallery, saveViewAsImage, probeAudioDuration } from '@/lib/media';
 import { friendlyError } from '@/lib/friendlyError';
 import { useToast } from '@/context/ToastProvider';
+import { ErrorState } from '@/components/EmptyState';
+import { Chip } from '@/components/Chip';
+import { dividerFor } from '@/lib/chatDays';
+import { haptics } from '@/lib/haptics';
 
 /**
  * Private Supabase Storage bucket for chat attachments (created in
@@ -157,6 +161,9 @@ export default function ChatThread() {
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  // True once messages have loaded once; later loads skip the spinner.
+  const hasLoadedRef = useRef(false);
   const [loadingMore, setLoadingMore] = useState(false);
   // Message interactions: the message being replied to, the one whose
   // long-press action sheet is open, and who is currently typing
@@ -315,13 +322,19 @@ export default function ChatThread() {
    */
   const loadMessages = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
+    // Spinner only on the first load: coming back from a photo or a profile
+    // refreshes behind the messages already on screen.
+    if (!hasLoadedRef.current) setLoading(true);
     const { data, error } = await supabase.rpc('get_conversation_messages', { p_conversation_id: id, p_limit: PAGE_SIZE });
     if (!error && data) {
       const rows = data as LocalMessage[];
       setMessages(await resolveMediaUrls(rows));
       hasMoreRef.current = rows.length === PAGE_SIZE;
+      hasLoadedRef.current = true;
     }
+    // A failure keeps whatever is on screen; with nothing loaded it shows Retry
+    // instead of looking like an empty chat.
+    setLoadError(!!error);
     setLoading(false);
   }, [id]);
 
@@ -1247,8 +1260,9 @@ export default function ChatThread() {
    */
   async function submitReport(reason: string) {
     if (!otherUser) return;
-    await supabase.rpc('report_content', { p_target_type: 'user', p_target_id: otherUser.id, p_reason: reason });
-    Alert.alert('Reported', "Thanks — we'll review this.");
+    const { error } = await supabase.rpc('report_content', { p_target_type: 'user', p_target_id: otherUser.id, p_reason: reason });
+    if (error) toast.error(friendlyError(error, "Couldn't send the report. Try again."));
+    else toast.success("Thanks. We'll review this.");
   }
   /**
    * Opens the "..." chat menu. Waits until we know what the conversation is
@@ -1288,15 +1302,28 @@ export default function ChatThread() {
   // original file itself. Each reports the outcome with an Alert:
   // `ok === false` means photo-library permission was refused.
 
+  /**
+   * Result of a save-to-gallery. Shown as an Alert because saves can start
+   * inside the photo viewer (a Modal), which would hide a toast. Without
+   * photo access, offers to open Settings rather than just saying no.
+   */
+  function announceSave(ok: boolean, savedText: string) {
+    if (ok) { haptics.success(); Alert.alert('Saved', savedText); return; }
+    Alert.alert('Photo access needed', 'Allow Wanderlens to add photos to your gallery, then try again.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => Linking.openSettings() },
+    ]);
+  }
+
   /** Saves one photo from a gallery as a polaroid (from the image viewer). */
   async function handleSaveAttachmentAsPolaroid(item: LocalMessage, index: number) {
     const ref = attachmentRefsMap.current.get(`${item.id}:${index}`);
     if (!ref) return;
     try {
       const ok = await saveViewAsImage(ref);
-      Alert.alert(ok ? 'Saved' : 'Permission needed', ok ? 'Polaroid saved to your gallery.' : 'Allow photo access to save images.');
+      announceSave(ok, 'Polaroid saved to your gallery.');
     } catch {
-      Alert.alert('Could not save', 'Something went wrong saving this photo.');
+      Alert.alert('Could not save', "Couldn't save this photo. Try again.");
     }
   }
 
@@ -1306,9 +1333,9 @@ export default function ChatThread() {
     if (!ref) return;
     try {
       const ok = await saveViewAsImage(ref);
-      Alert.alert(ok ? 'Saved' : 'Permission needed', ok ? 'Saved to your gallery.' : 'Allow photo access to save images.');
+      announceSave(ok, 'Saved to your gallery.');
     } catch {
-      Alert.alert('Could not save', 'Something went wrong saving this photo.');
+      Alert.alert('Could not save', "Couldn't save this photo. Try again.");
     }
   }
 
@@ -1318,9 +1345,9 @@ export default function ChatThread() {
     if (!uri) return;
     try {
       const ok = await saveRemoteMediaToGallery(uri);
-      Alert.alert(ok ? 'Saved' : 'Permission needed', ok ? 'Photo saved to your gallery.' : 'Allow photo access to save images.');
+      announceSave(ok, 'Photo saved to your gallery.');
     } catch {
-      Alert.alert('Could not save', 'Something went wrong saving this photo.');
+      Alert.alert('Could not save', "Couldn't save this photo. Try again.");
     }
   }
 
@@ -1330,9 +1357,9 @@ export default function ChatThread() {
     if (!ref) return;
     try {
       const ok = await saveViewAsImage(ref);
-      Alert.alert(ok ? 'Saved' : 'Permission needed', ok ? 'Polaroid saved to your gallery.' : 'Allow photo access to save images.');
+      announceSave(ok, 'Polaroid saved to your gallery.');
     } catch {
-      Alert.alert('Could not save', 'Something went wrong saving this photo.');
+      Alert.alert('Could not save', "Couldn't save this photo. Try again.");
     }
   }
 
@@ -1420,9 +1447,32 @@ export default function ChatThread() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {/* Message area: loading spinner, empty state, or the message list. */}
         {loading ? (
-          <View style={styles.center}><ActivityIndicator color={theme.color.gold} /></View>
+          <View style={styles.center}><ActivityIndicator color={theme.color.gold} accessibilityLabel="Loading messages" /></View>
+        ) : loadError && messages.length === 0 ? (
+          <View style={styles.center}>
+            <ErrorState message="Couldn't load this conversation. Check your connection." onRetry={loadMessages} />
+          </View>
         ) : messages.length === 0 ? (
-          <View style={styles.center}><Text style={styles.emptyText}>Say hello 👋</Text></View>
+          // A first message is the hardest; offer a few ways in. Tapping one
+          // fills the message box (nothing is sent until you tap send).
+          <View style={styles.startWrap}>
+            {isGroup ? (
+              <View style={styles.startGroupIcon}><Ionicons name="people" size={26} color={theme.color.dusk} /></View>
+            ) : (
+              <Avatar uri={otherDeleted ? null : otherUser?.avatar_url} label={name} size={64} ring />
+            )}
+            <Text style={styles.startTitle}>{isGroup ? `Welcome to ${name}` : `Say hi to ${name}`}</Text>
+            <Text style={styles.startText}>
+              {isGroup ? 'Plan the shoot, share spots and pin the meeting point.' : 'Ask about their next trip, or share a spot you think they’d love.'}
+            </Text>
+            {myStatus !== 'request' && (
+              <View style={styles.starters}>
+                {(isGroup ? GROUP_STARTERS : DIRECT_STARTERS).map((t) => (
+                  <Chip key={t} label={t} selected={false} onPress={() => setText(t)} accessibilityLabel={`Start with: ${t}`} />
+                ))}
+              </View>
+            )}
+          </View>
         ) : (
           <FlatList
             data={messages}
@@ -1431,6 +1481,16 @@ export default function ChatThread() {
             contentContainerStyle={styles.listContent}
             renderItem={({ item, index }) => (
               <View>
+                {(() => {
+                  const label = dividerFor(messages, index);
+                  return label ? (
+                    <View style={styles.dayDivider} accessibilityRole="header">
+                      <View style={styles.dayLine} />
+                      <Text style={styles.dayText}>{label.toUpperCase()}</Text>
+                      <View style={styles.dayLine} />
+                    </View>
+                  ) : null;
+                })()}
                 {/* MessageBubble renders every message type; this screen wires up its callbacks. */}
                 <MessageBubble
                   message={item}
@@ -1445,7 +1505,7 @@ export default function ChatThread() {
                   onPressSpot={(spotId) => router.push({ pathname: '/spot/[id]', params: { id: spotId } })}
                   onPressLocation={openInMaps}
                   onPressVideo={setVideoViewerUri}
-                  onPressDocument={(url) => Linking.openURL(url).catch(() => Alert.alert('Could not open file', 'Try again in a moment.'))}
+                  onPressDocument={(url) => Linking.openURL(url).catch(() => toast.error("Couldn't open that file. Try again in a moment."))}
                   polaroidRef={item.message_type === 'image' ? getPolaroidRef(item.id) : undefined}
                   galleryRef={item.message_type === 'gallery' ? getGalleryRef(item.id) : undefined}
                   getAttachmentRef={item.message_type === 'gallery' ? (index) => getAttachmentRef(item.id, index) : undefined}
@@ -1583,7 +1643,19 @@ export default function ChatThread() {
 }
 
 // Styles use the design tokens (colors, fonts, radii) from constants/theme.ts.
+// Conversation starters for an empty thread; tapping one fills the composer.
+const DIRECT_STARTERS = ['Hi! 👋', 'Where are you shooting next?', 'Want to plan a shoot together?'];
+const GROUP_STARTERS = ['Hi everyone! 👋', "Who's free this weekend?", 'Where should we meet?'];
+
 const styles = StyleSheet.create({
+  startWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.space[8], gap: theme.space[3] },
+  startGroupIcon: { width: 64, height: 64, borderRadius: theme.radius.pill, backgroundColor: theme.color.gold, alignItems: 'center', justifyContent: 'center' },
+  startTitle: { fontFamily: theme.font.display, fontSize: theme.type.title, color: theme.color.cream, textAlign: 'center', marginTop: theme.space[2] },
+  startText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, lineHeight: 19, color: theme.color.muted, textAlign: 'center' },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: theme.space[2], marginTop: theme.space[2] },
+  dayDivider: { flexDirection: 'row', alignItems: 'center', gap: theme.space[3], marginVertical: theme.space[3] },
+  dayLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.surface2 },
+  dayText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, letterSpacing: 1, color: theme.color.muted },
   // Shared centering for the loading and empty states
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // Header
@@ -1598,7 +1670,6 @@ const styles = StyleSheet.create({
   menuBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   // Message list; flexGrow + flex-end keeps a short thread pinned to the bottom
   listContent: { paddingHorizontal: 14, paddingTop: 14, flexGrow: 1, justifyContent: 'flex-end' },
-  emptyText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center' },
   seenText: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.muted, textAlign: 'right', marginRight: 4, marginTop: -2, marginBottom: 4 },
   // Reply preview bar
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: theme.color.surface, borderTopWidth: 1, borderTopColor: theme.color.surface2 },

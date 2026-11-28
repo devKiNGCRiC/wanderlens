@@ -35,7 +35,13 @@ type Props = {
  */
 export function LocationPreviewCard({ label, lat, lng, onPress }: Props) {
   return (
-    <Pressable style={styles.card} onPress={onPress}>
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Shared location: ${label || "a pinned place"}`}
+      accessibilityHint="Opens it in your maps app"
+    >
       {/* Pin "thumbnail" with the viewfinder corner brackets */}
       <View style={styles.thumbWrap}>
         <View style={styles.thumb}><Ionicons name="location" size={20} color={theme.color.gold} /></View>
@@ -66,4 +72,5 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   title: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
   meta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 3 },
+  pressed: { opacity: 0.8 },
 });

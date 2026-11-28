@@ -41,7 +41,13 @@ type Props = {
  */
 export function SpotPreviewCard({ title, photoUrl, genre, locationLabel, onPress }: Props) {
   return (
-    <Pressable style={styles.card} onPress={onPress}>
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[`Shared spot: ${title || "Untitled spot"}`, genre, locationLabel].filter(Boolean).join(", ")}
+      accessibilityHint="Opens the spot"
+    >
       {/* Thumbnail: expo-image when a photo URL exists, otherwise an empty
           placeholder of the same size, then the two viewfinder corners. */}
       <View style={styles.thumbWrap}>
@@ -74,4 +80,5 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   title: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
   meta: { fontFamily: theme.font.mono, fontSize: theme.type.micro, color: theme.color.gold, marginTop: 3 },
+  pressed: { opacity: 0.8 },
 });

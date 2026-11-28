@@ -52,6 +52,7 @@ import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { theme } from '@/constants/theme';
 import { SpotPreviewCard } from '@/components/chat/SpotPreviewCard';
 import { LocationPreviewCard } from '@/components/chat/LocationPreviewCard';
+import { describeMessage } from '@/lib/chatA11y';
 
 /** One emoji reaction on a message: which emoji, and who added it. */
 export type Reaction = { emoji: string; user_id: string };
@@ -220,6 +221,13 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
   // Sent time in the device's locale, hours and minutes only (e.g. "14:05").
   const time = new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const grouped = groupReactions(message.reactions);
+  // One sentence a screen reader says for the whole bubble (lib/chatA11y.ts).
+  const spoken = describeMessage(message, { isMine, senderLabel, time });
+  const hint = message.pending ? undefined : 'Long press for reply, react and more';
+  // The visible "Tap to retry" link sits inside the bubble, which a screen
+  // reader treats as one element, so a failed message also offers Retry as an action.
+  const retryActions = message.failed && onRetry ? [{ name: 'retry', label: 'Retry sending' }] : undefined;
+  const onA11yAction = (e: { nativeEvent: { actionName: string } }) => { if (e.nativeEvent.actionName === 'retry') onRetry?.(); };
   // One boolean per message type. Anything else (including a missing type) is text.
   const isImage = message.message_type === 'image';
   const isGallery = message.message_type === 'gallery';
@@ -324,6 +332,8 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
                     onLongPress={onLongPress}
                     delayLongPress={250}
                     onPress={src ? () => onPressImage?.(src, i) : undefined}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={`${i === 0 ? spoken + ' ' : ''}Photo ${i + 1} of ${attachments.length}`}
                     style={styles.gridCell}>
                     {/* Photo, or a spinner placeholder until a URL is available */}
                     {src ? (
@@ -355,6 +365,8 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
                       onLongPress={onLongPress}
                       delayLongPress={250}
                       onPress={src ? () => onPressImage?.(src, i) : undefined}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel={`${i === 0 ? spoken + ' ' : ''}Photo ${i + 1} of ${attachments.length}`}
                       style={[colIndex > 0 && styles.miniPolaroidOverlap, { transform: [{ rotate: `${rotate}deg` }] }]}>
                       <View style={styles.miniPolaroid}>
                         <View style={styles.miniPhotoWrap}>
@@ -378,7 +390,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
           )}
           {!!message.content && <Text style={styles.galleryCaption}>{message.content}</Text>}
           {message.failed ? (
-            <Pressable onPress={onRetry} style={styles.polaroidRetryRow}>
+            <Pressable onPress={onRetry} style={styles.polaroidRetryRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry">
               <Ionicons name="alert-circle-outline" size={11} color={theme.color.ember} />
               <Text style={styles.polaroidRetryText}>Failed — tap to retry</Text>
             </Pressable>
@@ -502,6 +514,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
             onLongPress={onLongPress}
             delayLongPress={250}
             onPress={() => imageSrc && !message.pending && onPressVideo?.(imageSrc)}
+            accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} accessibilityActions={retryActions} onAccessibilityAction={onA11yAction}
             style={[styles.videoReelFrame, message.failed && styles.bubbleFailed]}>
             <View style={styles.reelPerforationRow}>
               {REEL_HOLES.map((i) => <View key={i} style={styles.reelHole} />)}
@@ -526,7 +539,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
           {/* Caption, then retry (failed) or time (sent); nothing while pending */}
           {!!message.content && <Text style={styles.galleryCaption}>{message.content}</Text>}
           {message.failed ? (
-            <Pressable onPress={onRetry} style={styles.polaroidRetryRow}>
+            <Pressable onPress={onRetry} style={styles.polaroidRetryRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry">
               <Ionicons name="alert-circle-outline" size={11} color={theme.color.ember} />
               <Text style={styles.polaroidRetryText}>Failed — tap to retry</Text>
             </Pressable>
@@ -542,6 +555,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
             onLongPress={onLongPress}
             delayLongPress={250}
             onPress={toggleVoicePlayback}
+            accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} accessibilityActions={retryActions} onAccessibilityAction={onA11yAction}
             style={[styles.voiceCassette, message.failed && styles.bubbleFailed]}>
             <View style={styles.voicePlayBtn}>
               {/* Spinner while uploading or while the signed URL hasn't
@@ -568,7 +582,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
             )}
           </Pressable>
           {message.failed ? (
-            <Pressable onPress={onRetry} style={styles.polaroidRetryRow}>
+            <Pressable onPress={onRetry} style={styles.polaroidRetryRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry">
               <Ionicons name="alert-circle-outline" size={11} color={theme.color.ember} />
               <Text style={styles.polaroidRetryText}>Failed — tap to retry</Text>
             </Pressable>
@@ -585,6 +599,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
             onLongPress={onLongPress}
             delayLongPress={250}
             onPress={() => imageSrc && !message.pending && onPressDocument?.(imageSrc)}
+            accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} accessibilityActions={retryActions} onAccessibilityAction={onA11yAction}
             style={[styles.documentCard, message.failed && styles.bubbleFailed]}>
             <View style={styles.documentIconWrap}>
               {message.pending && !message.failed ? (
@@ -600,7 +615,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
             {!message.pending && <Ionicons name="open-outline" size={16} color={theme.color.muted} />}
           </Pressable>
           {message.failed ? (
-            <Pressable onPress={onRetry} style={styles.polaroidRetryRow}>
+            <Pressable onPress={onRetry} style={styles.polaroidRetryRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry">
               <Ionicons name="alert-circle-outline" size={11} color={theme.color.ember} />
               <Text style={styles.polaroidRetryText}>Failed — tap to retry</Text>
             </Pressable>
@@ -612,7 +627,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
         <>
         {/* IMAGE or TEXT message. They share one Pressable: long-press opens
             the action sheet for both, tap opens the viewer for images only. */}
-        <Pressable onLongPress={onLongPress} delayLongPress={250} onPress={isImage && imageSrc ? () => onPressImage?.(imageSrc) : undefined}>
+        <Pressable onLongPress={onLongPress} delayLongPress={250} onPress={isImage && imageSrc ? () => onPressImage?.(imageSrc) : undefined} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} accessibilityActions={retryActions} onAccessibilityAction={onA11yAction}>
           {/* Image: a single polaroid with photo, italic caption, and a
               "Sending…"/time line or a retry link */}
           {isImage ? (
@@ -630,7 +645,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
               </View>
               {!!message.content && <Text style={styles.polaroidCaption}>{message.content}</Text>}
               {message.failed ? (
-                <Pressable onPress={onRetry} style={styles.polaroidRetryRow}>
+                <Pressable onPress={onRetry} style={styles.polaroidRetryRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry">
                   <Ionicons name="alert-circle-outline" size={11} color={theme.color.ember} />
                   <Text style={styles.polaroidRetryText}>Failed — tap to retry</Text>
                 </Pressable>
@@ -681,6 +696,9 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
             <Pressable
               key={emoji}
               onPress={() => onToggleReaction?.(emoji)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: userIds.includes(myUserId) }}
+              accessibilityLabel={`${emoji} reaction, ${userIds.length}. ${userIds.includes(myUserId) ? 'Tap to remove yours' : 'Tap to add yours'}`}
               style={[styles.reactionChip, userIds.includes(myUserId) && styles.reactionChipMine]}>
               <Text style={styles.reactionEmoji}>{emoji}</Text>
               {userIds.length > 1 && <Text style={styles.reactionCount}>{userIds.length}</Text>}
@@ -694,7 +712,7 @@ export function MessageBubble({ message, isMine, myUserId, senderLabel, onRetry,
       {!isImage && !isGallery && !isSpot && !isLocation && !isVideo && !isVoice && !isDocument && (
         <View style={[styles.metaRow, isMine ? styles.metaRowMine : styles.metaRowTheirs]}>
           {message.failed ? (
-            <Pressable onPress={onRetry} style={styles.retryRow}>
+            <Pressable onPress={onRetry} style={styles.retryRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry">
               <Ionicons name="alert-circle-outline" size={12} color={theme.color.ember} />
               <Text style={styles.retryText}>Failed — tap to retry</Text>
             </Pressable>
