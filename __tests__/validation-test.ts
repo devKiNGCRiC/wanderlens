@@ -1,6 +1,6 @@
 // Form validation messages: name only what's missing.
 import { describe, it, expect } from '@jest/globals';
-import { missingNames, joinNames, stillNeeded } from '@/lib/validation';
+import { missingNames, joinNames, stillNeeded, looksLikeEmail } from '@/lib/validation';
 
 describe('joinNames', () => {
   it('handles zero, one, two and many names', () => {
@@ -26,5 +26,19 @@ describe('missingNames / stillNeeded', () => {
   });
   it('is empty when everything is filled', () => {
     expect(stillNeeded(reqs.map((r) => ({ ...r, ok: true })))).toBe('');
+  });
+});
+
+describe('looksLikeEmail', () => {
+  it('accepts ordinary addresses, trimming spaces', () => {
+    expect(looksLikeEmail('a@b.co')).toBe(true);
+    expect(looksLikeEmail('  first.last+tag@mail.example.org ')).toBe(true);
+  });
+  it('rejects missing parts, spaces and one-letter TLDs', () => {
+    expect(looksLikeEmail('')).toBe(false);
+    expect(looksLikeEmail('a@b')).toBe(false);
+    expect(looksLikeEmail('a b@c.com')).toBe(false);
+    expect(looksLikeEmail('@c.com')).toBe(false);
+    expect(looksLikeEmail('a@b.c')).toBe(false);
   });
 });

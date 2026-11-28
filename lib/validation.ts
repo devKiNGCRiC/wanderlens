@@ -25,3 +25,11 @@ export function stillNeeded(requirements: Requirement[]): string {
   const names = missingNames(requirements);
   return names.length === 0 ? '' : `Still needed: ${joinNames(names)}.`;
 }
+
+/**
+ * A light "does this look like an email" check for inline form feedback:
+ * something@something.tld, no spaces. The server is the real authority.
+ */
+export function looksLikeEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}

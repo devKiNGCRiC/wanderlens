@@ -6,87 +6,99 @@
  *
  * How it works:
  * - Keeps the email, password and a loading flag in local state.
+ * - Problems with the input (empty, not an email) show under the field
+ *   itself, not in a popup, and clear as soon as the field is edited.
  * - Calls supabase.auth.signInWithPassword. On success it does NOT navigate:
  *   AuthProvider's onAuthStateChange listener picks up the new session, the
  *   guards in app/_layout.tsx re-evaluate, and expo-router moves the user to
  *   onboarding or the tabs automatically.
- * - On failure it shows the Supabase error in an Alert.
- * - Links out to the forgot-password and signup screens.
+ * - A server failure (wrong password, offline) shows as a toast, in words
+ *   from friendlyError.
+ * - Fields carry autofill hints so password managers can fill them, and the
+ *   keyboard's "next" / "go" keys move through the form.
  */
-import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 import { Link } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
-import { ScreenBackground } from '@/components/ScreenBackground';
-import { PasswordInput } from '@/components/PasswordInput';
+import { AuthScreen } from '@/components/AuthScreen';
+import { TextField } from '@/components/TextField';
+import { Button } from '@/components/Button';
 import { friendlyError } from '@/lib/friendlyError';
+import { looksLikeEmail } from '@/lib/validation';
 import { useToast } from '@/context/ToastProvider';
 
-/** Login screen component (default export = the route). */
 export default function Login() {
   const toast = useToast();
-  // Form fields, plus `loading` to disable the button and show a spinner
-  // while the sign-in request is in flight.
+  const passwordRef = useRef<TextInput>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  /**
-   * Validates the form and signs in with Supabase Auth.
-   * Side effects: network call, Alert on missing input or error. Navigation
-   * happens indirectly through the auth guards, not here.
-   */
+  /** Checks the fields in place, then signs in with Supabase Auth. */
   async function handleLogin() {
-    // Guard: both fields are required before hitting the network.
-    if (!email || !password) {
-      Alert.alert('Missing info', 'Please enter your email and password.');
-      return;
-    }
+    const eErr = !email.trim() ? 'Enter your email.' : !looksLikeEmail(email) ? "That doesn't look like an email address." : null;
+    const pErr = !password ? 'Enter your password.' : null;
+    setEmailError(eErr);
+    setPasswordError(pErr);
+    if (eErr || pErr) return;
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
     if (error) toast.error(friendlyError(error, "Couldn't log you in. Try again."));
   }
 
   return (
-    <ScreenBackground>
-      <View style={styles.container}>
-        {/* Brand header */}
-        <Text style={styles.wordmark}>Wanderlens</Text>
-        <Text style={styles.title}>Welcome back</Text>
-
-        {/* Credentials. PasswordInput is the shared field with a show/hide toggle. */}
-        <Text style={styles.label}>Email</Text>
-        <TextInput style={styles.input} placeholder="you@example.com" placeholderTextColor={theme.color.muted} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-
-        <Text style={styles.label}>Password</Text>
-        <PasswordInput placeholder="Your password" value={password} onChangeText={setPassword} />
-
-        {/* Submit: disabled while loading to prevent double submits. */}
-        <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
-          {loading ? <ActivityIndicator color={theme.color.dusk} /> : <Text style={styles.buttonText}>Log in</Text>}
-        </Pressable>
-
-        {/* Links to the other screens in the (auth) group */}
-        <Link href="/(auth)/forgot-password" style={styles.link}>Forgot password?</Link>
-        <Link href="/(auth)/signup" style={styles.link}>Don&apos;t have an account? Sign up</Link>
+    <AuthScreen title="Welcome back">
+      <TextField
+        label="Email"
+        placeholder="you@example.com"
+        value={email}
+        onChangeText={(v) => { setEmail(v); setEmailError(null); }}
+        error={emailError}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        submitBehavior="submit"
+      />
+      <TextField
+        ref={passwordRef}
+        label="Password"
+        placeholder="Your password"
+        value={password}
+        onChangeText={(v) => { setPassword(v); setPasswordError(null); }}
+        error={passwordError}
+        secure
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={handleLogin}
+      />
+      <View style={styles.forgotRow}>
+        <Link href="/(auth)/forgot-password" style={styles.linkSmall}>Forgot password?</Link>
       </View>
-    </ScreenBackground>
+
+      <Button label="Log in" onPress={handleLogin} loading={loading} style={styles.submit} />
+
+      <Text style={styles.footer}>
+        New to Wanderlens?{' '}
+        <Link href="/(auth)/signup" style={styles.link}>Create an account</Link>
+      </Text>
+    </AuthScreen>
   );
 }
 
-// Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
-// The same auth-form styles are repeated in signup.tsx and forgot-password.tsx.
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 28 },
-  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
-  title: { fontFamily: theme.font.displayItalic, fontSize: theme.type.h1, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
-  // Form fields
-  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
-  // Primary button and links
-  button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
-  link: { marginTop: 20, textAlign: 'center', color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
+  forgotRow: { alignItems: 'flex-end', marginTop: theme.space[3] },
+  linkSmall: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold, paddingVertical: theme.space[1] },
+  submit: { marginTop: theme.space[6] },
+  footer: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.small, color: theme.color.muted, textAlign: 'center', marginTop: theme.space[6] },
+  link: { fontFamily: theme.font.body, color: theme.color.gold },
 });

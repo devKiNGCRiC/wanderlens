@@ -23,63 +23,56 @@
  * here doesn't look like a normal login and skip the password step.
  */
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
-import { ScreenBackground } from '@/components/ScreenBackground';
-import { PasswordInput } from '@/components/PasswordInput';
+import { AuthScreen } from '@/components/AuthScreen';
+import { TextField } from '@/components/TextField';
+import { Button } from '@/components/Button';
 import { friendlyError } from '@/lib/friendlyError';
 import { useToast } from '@/context/ToastProvider';
 
+const PASSWORD_MIN_LENGTH = 6;
+
 /**
  * Reset-password screen. Exchanges the recovery tokens for a session, then
- * lets the user enter and confirm a new password.
+ * lets the user enter and confirm a new password. Problems show under the
+ * fields; success shows a toast (it survives the redirect into the app).
  */
 export default function ResetPassword() {
   const toast = useToast();
   const { recoveryTokens, completePasswordRecovery } = useAuth();
-  // `ready` is true once the recovery session is established; the form is
-  // hidden behind a spinner until then. `saving` covers the update request.
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Sign in with the tokens from the recovery link. If Supabase rejects them
-  // (expired or already used), explain and exit recovery mode on OK.
+  // Sign in with the one-time recovery tokens. An expired or reused link
+  // fails here; the user must acknowledge that before leaving, so it stays an Alert.
   useEffect(() => {
     if (!recoveryTokens) return;
     supabase.auth.setSession(recoveryTokens).then(({ error }) => {
       if (error) {
-        Alert.alert('Link expired', 'This password reset link is no longer valid — request a new one.', [
+        Alert.alert('Link expired', 'This password reset link is no longer valid. Request a new one.', [
           { text: 'OK', onPress: completePasswordRecovery },
         ]);
         return;
       }
       setReady(true);
     });
-    // Runs once per recovery link — recoveryTokens only changes when a new
-    // link is opened, and completePasswordRecovery is stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // completePasswordRecovery comes from AuthProvider; the tokens are the real trigger.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recoveryTokens]);
 
-  /**
-   * Validates the two fields and saves the new password.
-   * Side effects: network call to Supabase Auth, native alerts, and on
-   * success `completePasswordRecovery()` (which triggers the guard redirect).
-   */
   async function handleSubmit() {
-    // Client-side checks first: minimum length, then both fields match.
-    if (password.length < 6) {
-      Alert.alert('Password too short', 'Use at least 6 characters.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert("Passwords don't match", 'Make sure both fields are the same.');
-      return;
-    }
-    // Update the password for the user signed in via the recovery session.
+    const pErr = password.length < PASSWORD_MIN_LENGTH ? `Use at least ${PASSWORD_MIN_LENGTH} characters.` : null;
+    const cErr = !pErr && password !== confirmPassword ? "The two passwords don't match." : null;
+    setPasswordError(pErr);
+    setConfirmError(cErr);
+    if (pErr || cErr) return;
     setSaving(true);
     const { error } = await supabase.auth.updateUser({ password });
     setSaving(false);
@@ -87,59 +80,53 @@ export default function ResetPassword() {
       toast.error(friendlyError(error, "Couldn't update your password. Try again."));
       return;
     }
-    Alert.alert('Password updated', "You're signed in with your new password.", [
-      { text: 'OK', onPress: completePasswordRecovery },
-    ]);
+    toast.success("Password updated. You're signed in.");
+    completePasswordRecovery();
   }
 
-  /**
-   * Abandons the reset: signs out of the recovery session, then (whether or
-   * not sign-out succeeded) clears recovery mode so the guards send the user
-   * back to the signed-out screens.
-   */
+  /** Abandons recovery: signs out of the recovery session, then clears recovery state. */
   function handleCancel() {
     supabase.auth.signOut().finally(completePasswordRecovery);
   }
 
   return (
-    <ScreenBackground>
-      <View style={styles.container}>
-        <Text style={styles.wordmark}>Wanderlens</Text>
-        <Text style={styles.title}>Set a new password</Text>
-
-        {/* Spinner until the recovery session is ready, then the form:
-            two password fields, the submit button and a Cancel link. */}
-        {!ready ? (
-          <ActivityIndicator color={theme.color.gold} style={{ marginTop: 32 }} />
-        ) : (
-          <>
-            <Text style={styles.label}>New password</Text>
-            <PasswordInput placeholder="At least 6 characters" value={password} onChangeText={setPassword} />
-
-            <Text style={styles.label}>Confirm password</Text>
-            <PasswordInput placeholder="Re-enter your new password" value={confirmPassword} onChangeText={setConfirmPassword} />
-
-            <Pressable style={styles.button} onPress={handleSubmit} disabled={saving}>
-              {saving ? <ActivityIndicator color={theme.color.dusk} /> : <Text style={styles.buttonText}>Update password</Text>}
-            </Pressable>
-
-            <Pressable onPress={handleCancel} disabled={saving}>
-              <Text style={styles.link}>Cancel</Text>
-            </Pressable>
-          </>
-        )}
-      </View>
-    </ScreenBackground>
+    <AuthScreen title="Set a new password">
+      {!ready ? (
+        <ActivityIndicator color={theme.color.gold} style={styles.spinner} accessibilityLabel="Checking your reset link" />
+      ) : (
+        <>
+          <TextField
+            label="New password"
+            placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
+            value={password}
+            onChangeText={(v) => { setPassword(v); setPasswordError(null); }}
+            error={passwordError}
+            secure
+            autoComplete="new-password"
+            textContentType="newPassword"
+          />
+          <TextField
+            label="Confirm password"
+            placeholder="Type it again"
+            value={confirmPassword}
+            onChangeText={(v) => { setConfirmPassword(v); setConfirmError(null); }}
+            error={confirmError}
+            secure
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={handleSubmit}
+          />
+          <Button label="Update password" onPress={handleSubmit} loading={saving} style={styles.submit} />
+          <Button label="Cancel" variant="ghost" haptic={false} disabled={saving} onPress={handleCancel} style={styles.cancel} />
+        </>
+      )}
+    </AuthScreen>
   );
 }
 
-// Styles use font, colour and radius tokens from constants/theme.ts.
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 28 },
-  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
-  title: { fontFamily: theme.font.displayItalic, fontSize: theme.type.h1, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
-  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
-  button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
-  link: { marginTop: 20, textAlign: 'center', color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
+  spinner: { marginTop: theme.space[8] },
+  submit: { marginTop: theme.space[6] },
+  cancel: { marginTop: theme.space[3] },
 });

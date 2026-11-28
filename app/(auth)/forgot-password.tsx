@@ -11,89 +11,87 @@
  *   tokens from that URL, which turns on the recovery guard in
  *   app/_layout.tsx and shows app/reset-password.tsx.
  * - After sending, the form is swapped for a neutral confirmation message.
+ *   It says the same thing whether or not the address has an account, so the
+ *   screen can't be used to find out who is registered.
+ * - An empty or malformed address is flagged under the field.
  */
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
-import { ScreenBackground } from '@/components/ScreenBackground';
+import { AuthScreen } from '@/components/AuthScreen';
+import { TextField } from '@/components/TextField';
+import { Button } from '@/components/Button';
+import { looksLikeEmail } from '@/lib/validation';
 
-/** Forgot-password screen component (default export = the route). */
 export default function ForgotPassword() {
   const router = useRouter();
-  // Email input, submit spinner flag, and `sent`, which switches the screen
-  // from the form to the confirmation message.
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
-  /**
-   * Asks Supabase to email a reset link, then shows the confirmation state.
-   * Side effects: network call; errors are logged, not shown (see below).
-   */
   async function handleSend() {
-    if (!email) {
-      Alert.alert('Missing info', 'Enter the email address on your account.');
-      return;
-    }
+    const err = !email.trim() ? 'Enter the email address on your account.' : !looksLikeEmail(email) ? "That doesn't look like an email address." : null;
+    setEmailError(err);
+    if (err) return;
     setLoading(true);
-    // Linking.createURL builds a deep link into this app (using the app's
-    // URL scheme) for the reset-password route; Supabase puts it in the email.
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: Linking.createURL('reset-password'),
     });
     setLoading(false);
-    // Don't reveal whether the email exists — show the same confirmation
-    // either way, matching how most auth providers handle this.
-    if (error) console.error('resetPasswordForEmail failed:', error.message);
+    // Deliberately the same confirmation either way (see header); the cause is
+    // logged for debugging only, without the address.
+    if (error) console.warn('resetPasswordForEmail failed:', error.message);
     setSent(true);
   }
 
   return (
-    <ScreenBackground>
-      <View style={styles.container}>
-        {/* Brand header */}
-        <Text style={styles.wordmark}>Wanderlens</Text>
-        <Text style={styles.title}>Reset your password</Text>
-
-        {/* After sending: confirmation text. Before: the email form. */}
-        {sent ? (
-          <Text style={styles.body}>
-            If there&apos;s an account for {email}, we&apos;ve sent a link to reset your password. Check your inbox.
+    <AuthScreen
+      title={sent ? 'Check your inbox' : 'Reset your password'}
+      subtitle={sent ? undefined : "Enter your email and we'll send you a link to set a new one."}
+    >
+      {sent ? (
+        <View style={styles.sentCard} accessible accessibilityLiveRegion="polite">
+          <Ionicons name="mail-open-outline" size={28} color={theme.color.gold} />
+          <Text style={styles.sentText}>
+            If there&apos;s an account for <Text style={styles.sentEmail}>{email.trim()}</Text>, a reset link is on its way. Open it on this phone.
           </Text>
-        ) : (
-          <>
-            <Text style={styles.label}>Email</Text>
-            <TextInput style={styles.input} placeholder="you@example.com" placeholderTextColor={theme.color.muted} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-
-            <Pressable style={styles.button} onPress={handleSend} disabled={loading}>
-              {loading ? <ActivityIndicator color={theme.color.dusk} /> : <Text style={styles.buttonText}>Send reset link</Text>}
-            </Pressable>
-          </>
-        )}
-
-        {/* Back to the login screen that opened this one */}
-        <Pressable onPress={() => router.back()} style={{ marginTop: 20 }}>
-          <Text style={styles.link}>Back to log in</Text>
-        </Pressable>
-      </View>
-    </ScreenBackground>
+        </View>
+      ) : (
+        <>
+          <TextField
+            label="Email"
+            placeholder="you@example.com"
+            value={email}
+            onChangeText={(v) => { setEmail(v); setEmailError(null); }}
+            error={emailError}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="send"
+            onSubmitEditing={handleSend}
+          />
+          <Button label="Send reset link" onPress={handleSend} loading={loading} style={styles.submit} />
+        </>
+      )}
+      <Button label="Back to log in" variant="ghost" haptic={false} onPress={() => router.back()} style={styles.back} />
+    </AuthScreen>
   );
 }
 
-// Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 28 },
-  wordmark: { fontFamily: theme.font.display, fontSize: theme.type.h2, color: theme.color.gold, textAlign: 'center', marginBottom: 6 },
-  title: { fontFamily: theme.font.displayItalic, fontSize: theme.type.h1, color: theme.color.cream, textAlign: 'center', marginBottom: 32 },
-  // Form fields and button
-  label: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.muted, marginBottom: 8, marginTop: 16 },
-  input: { backgroundColor: theme.color.surface, borderRadius: theme.radius.sm, padding: 14, color: theme.color.cream, fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, borderWidth: 1, borderColor: theme.color.surface2 },
-  button: { backgroundColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
-  buttonText: { color: theme.color.dusk, fontFamily: theme.font.body, fontSize: theme.type.body },
-  // Confirmation text and back link
-  body: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, color: theme.color.cream, textAlign: 'center', lineHeight: 21 },
-  link: { textAlign: 'center', color: theme.color.gold, fontFamily: theme.font.bodyRegular, fontSize: theme.type.small },
+  submit: { marginTop: theme.space[6] },
+  back: { marginTop: theme.space[3] },
+  sentCard: {
+    alignItems: 'center', gap: theme.space[3], marginTop: theme.space[4], padding: theme.space[5],
+    borderRadius: theme.radius.md, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.surface2,
+  },
+  sentText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.body, lineHeight: 22, color: theme.color.cream, textAlign: 'center' },
+  sentEmail: { fontFamily: theme.font.body, color: theme.color.gold },
 });

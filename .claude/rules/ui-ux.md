@@ -59,6 +59,8 @@ Every `fontSize` is a `theme.type.*` step (11 is the floor) and every
 | Text button | `components/Button.tsx` (primary / secondary / ghost / destructive, md / sm) |
 | Icon-only button | `components/IconButton.tsx`; `accessibilityLabel` is a required prop |
 | Selectable pill | `components/Chip.tsx` |
+| Text input | `components/TextField.tsx` (label, focus ring, inline `error` / `hint`, `secure`, `prefix`, forwarded ref) |
+| Signed-out screen frame | `components/AuthScreen.tsx` (brand header + keyboard-aware scroll) |
 | Tab switcher | `components/SegmentedControl.tsx` |
 | Empty / failed list | `EmptyState` / `ErrorState` in `components/EmptyState.tsx` |
 | Profile photo | `components/Avatar.tsx` (expo-image, cached) |
