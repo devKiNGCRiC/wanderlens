@@ -77,6 +77,7 @@ import type { DraftPhoto } from '@/lib/spotDraft';
 import { useLocationPickerStore } from '@/store/locationPicker';
 import { useSpotCameraStore, type CapturedPhoto } from '@/store/spotCamera';
 import { KeyboardAwareScrollView } from '@codler/react-native-keyboard-aware-scroll-view';
+import { captureHour, gpsFromExif, timeOfDayFor } from '@/lib/exifPlace';
 
 // Genre chips. The core list shows by default; "More +" reveals the rest,
 // and "Custom" lets the user type any genre as free text.
@@ -193,6 +194,9 @@ export default function AddSpot() {
   const [showMissing, setShowMissing] = useState(false);
   // Optional "Gear & tips" note for the spot (tripod, filters, timing).
   const [gearTips, setGearTips] = useState('');
+  // Where a picked library photo was taken (from its EXIF GPS). Offered as a
+  // one-tap location in section 2; location is sensitive, so never applied silently.
+  const [photoGps, setPhotoGps] = useState<{ lat: number; lng: number } | null>(null);
   // "More details" fold: opened by the user, or shown anyway once any optional field has a value.
   const [moreOpen, setMoreOpen] = useState(false);
   // Which photo's camera settings are open in PhotoSettingsSheet, if any.
@@ -298,6 +302,14 @@ export default function AddSpot() {
       uri: a.uri, width: a.width || null, height: a.height || null,
       settings: settingsFromExif(a.exif as Record<string, unknown> | null | undefined),
     }));
+    // Let the photos fill in what they can: their location (offered) and,
+    // if not chosen yet, the time of day they were shot.
+    if (!isEdit) {
+      const gps = result.assets.map((a) => gpsFromExif(a.exif as Record<string, unknown> | null)).find(Boolean) ?? null;
+      if (gps) setPhotoGps(gps);
+      const hour = result.assets.map((a) => captureHour(a.exif as Record<string, unknown> | null)).find((h) => h != null);
+      if (hour != null && !timeOfDay) setTimeOfDay(timeOfDayFor(hour));
+    }
     setPhotos((prev) => {
       // Skip duplicates (the same library photo picked twice) and cap the total.
       const fresh = picked.filter((p) => !prev.some((q) => q.uri === p.uri));
@@ -398,6 +410,27 @@ export default function AddSpot() {
     } finally {
       setResolvingLocation(false);
     }
+  }
+
+  /**
+   * "Use where this photo was taken": resolves the place details for the
+   * photo's EXIF coordinates and applies them, under "From another trip"
+   * (a library photo is usually from earlier). Same stale-reply guard as
+   * detectCurrentLocation.
+   */
+  async function applyPhotoLocation() {
+    if (!photoGps) return;
+    const { lat, lng } = photoGps;
+    setLocationMode('remote');
+    const request = ++locRequestRef.current;
+    nameEditedRef.current = false;
+    searchedNameRef.current = null;
+    searchedAtRef.current = null;
+    setResolvingLocation(true);
+    const details = await placeDetails(lat, lng);
+    setResolvingLocation(false);
+    if (request !== locRequestRef.current) return;
+    applyLocation({ lat, lng, details });
   }
 
   /** Switches between GPS and search modes, discarding any location resolved under the previous mode. */
@@ -769,6 +802,16 @@ export default function AddSpot() {
 
         {/* 2. Where: GPS ("I'm here now") or search ("From another trip"). Edit mode only fine-tunes. */}
         <SectionHeader n={2} title="Where" />
+        {!isEdit && !resolvedLocation && photoGps && (
+          <View style={styles.suggestCard}>
+            <Ionicons name="image-outline" size={18} color={theme.color.gold} />
+            <View style={styles.flex}>
+              <Text style={styles.suggestTitle}>Your photo knows where it was taken</Text>
+              <Text style={styles.suggestText}>Use its location, then fine-tune the pin if you need to.</Text>
+            </View>
+            <Button label="Use it" size="sm" loading={resolvingLocation} onPress={applyPhotoLocation} accessibilityLabel="Use where this photo was taken" />
+          </View>
+        )}
         {!isEdit && (
           <View style={styles.modeRow}>
             <Chip label="I'm here now" icon="navigate-outline" selected={locationMode === 'here'} onPress={() => switchMode('here')} />
@@ -965,6 +1008,12 @@ function useCallbackSafe<T extends (...args: any[]) => any>(fn: T, deps: any[]) 
 
 // Styles use design tokens (colors, fonts, radii) from constants/theme.ts.
 const styles = StyleSheet.create({
+  suggestCard: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.space[3], marginBottom: theme.space[3], padding: theme.space[3],
+    borderRadius: theme.radius.md, backgroundColor: theme.color.goldBadgeTint, borderWidth: 1, borderColor: theme.color.goldLine,
+  },
+  suggestTitle: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
+  suggestText: { fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption, color: theme.color.muted, marginTop: 2 },
   // Top bar
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
   backBtn: { width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.color.surface, alignItems: 'center', justifyContent: 'center' },
