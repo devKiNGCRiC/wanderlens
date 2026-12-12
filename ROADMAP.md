@@ -114,8 +114,8 @@ Play Store / App Store. In rough priority order:
    later" below, which now reflects this): `app/(auth)/forgot-password.tsx`
    + `app/reset-password.tsx`, using a recovery-mode flag in
    `context/AuthProvider.tsx` kept independent of normal session state so a
-   recovery-link tap can't get silently routed straight into the app before
-   the user sets a new password.
+   recovery sign-in can't get silently routed straight into the app before
+   the user sets a new password. Resets use an emailed code, not a link.
 6. Everything else in "Deferred for later" above, roughly in the order that
    matches user value once the above is solid.
 

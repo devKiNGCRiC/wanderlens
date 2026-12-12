@@ -225,6 +225,7 @@ export default function NoteEditor() {
           placeholderTextColor={theme.color.muted}
           value={title}
           onChangeText={setTitle}
+          maxLength={200}
         />
         <TextInput
           style={styles.bodyInput}
@@ -232,6 +233,7 @@ export default function NoteEditor() {
           placeholderTextColor={theme.color.muted}
           value={body}
           onChangeText={setBody}
+          maxLength={20000}
           multiline
           textAlignVertical="top"
         />

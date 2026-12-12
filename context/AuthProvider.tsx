@@ -4,7 +4,7 @@
  * Purpose: holds the Supabase session, the signed-in user's `profiles` row,
  * and password-recovery state, and exposes them through `useAuth()`. It wraps
  * the whole app in app/_layout.tsx, whose `<Stack.Protected>` guards read
- * `session`, `profile.onboarded`, `loading`, and `recoveryTokens` to decide
+ * `session`, `profile.onboarded`, `loading`, and `recoveryEmail` to decide
  * which group of screens is reachable (recovery, signed out, onboarding, or
  * the main app). ChatProvider and NotificationsProvider sit inside it and read
  * `session` from here.
@@ -16,8 +16,9 @@
  * - On each event it loads the user's profile row from the `profiles` table
  *   and only then flips `loading` to false, so the guards never see a session
  *   without its profile.
- * - Separately listens for the password-reset deep link (expo-linking) and
- *   parses its tokens into `recoveryTokens`.
+ * - Holds `recoveryEmail` while a password reset is under way. Resets use a
+ *   code typed into the app, never a link: any app or web page can open a
+ *   `wanderlens://` link, and the old one could carry someone else's session.
  * - Screens call `refreshProfile()` after they change the profile (onboarding,
  *   edit-profile) so the guards and UI see the new values.
  *
@@ -29,38 +30,7 @@
 //AuthProvider.tsx
 import { createContext, useContext, useEffect, useState, useCallback, type PropsWithChildren } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabase';
-
-/** The access/refresh token pair carried by a Supabase password-recovery link. */
-type RecoveryTokens = { access_token: string; refresh_token: string };
-
-// Supabase's recovery email link puts the tokens in the URL fragment
-// (`wanderlens://reset-password#access_token=...&refresh_token=...&type=recovery`)
-// — a web-oriented format (mirrors `window.location.hash`) that Supabase sends
-// regardless of platform. `detectSessionInUrl: false` in lib/supabase.js means
-// the client never parses this automatically (there's no browser location to
-// read on native), so this app has to do it by hand.
-/**
- * Extracts recovery tokens from a deep-link URL.
- * @param url The URL the app was opened with (may be null when launched normally).
- * @returns The token pair, or null if this isn't a complete recovery link.
- */
-function parseRecoveryTokens(url: string | null): RecoveryTokens | null {
-  // Guard: no URL, or no `#fragment`, means this can't be a recovery link.
-  if (!url) return null;
-  const hashIndex = url.indexOf('#');
-  if (hashIndex === -1) return null;
-  // The fragment has query-string syntax, so URLSearchParams can parse it.
-  const params = new URLSearchParams(url.slice(hashIndex + 1));
-  // Other auth links (e.g. signup confirmation) use a different `type`; ignore them.
-  if (params.get('type') !== 'recovery') return null;
-  const access_token = params.get('access_token');
-  const refresh_token = params.get('refresh_token');
-  // Both tokens are needed for supabase.auth.setSession() in reset-password.tsx.
-  if (!access_token || !refresh_token) return null;
-  return { access_token, refresh_token };
-}
 
 /**
  * One row of the `profiles` table (loaded with `select('*')`). The row is
@@ -95,13 +65,14 @@ type AuthContextType = {
   // Re-reads the profile row after a screen has updated it.
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
-  // Non-null exactly while the user is mid password-reset (arrived via the
-  // recovery email link). Deliberately independent of `session` — see the
-  // guard in app/_layout.tsx: establishing a session to call
-  // auth.updateUser() would otherwise look identical to a normal login and
-  // get routed straight into the app before the user sets a new password.
-  recoveryTokens: RecoveryTokens | null;
-  // Clears `recoveryTokens` once reset-password.tsx is done, releasing the recovery guard.
+  // The address being reset, non-null exactly while the user is mid
+  // password-reset. Deliberately independent of `session` (see the guard in
+  // app/_layout.tsx): the emailed code signs the user in, which would otherwise
+  // look like a normal login and skip the step that sets a new password.
+  recoveryEmail: string | null;
+  // Opens reset-password.tsx for this address (called by forgot-password.tsx).
+  startPasswordRecovery: (email: string) => void;
+  // Clears `recoveryEmail` once reset-password.tsx is done, releasing the recovery guard.
   completePasswordRecovery: () => void;
 };
 
@@ -113,7 +84,8 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   refreshProfile: async () => {},
   signOut: async () => {},
-  recoveryTokens: null,
+  recoveryEmail: null,
+  startPasswordRecovery: () => {},
   completePasswordRecovery: () => {},
 });
 
@@ -127,14 +99,14 @@ export function useAuth() {
 
 /**
  * Provider component rendered once at the root in app/_layout.tsx.
- * Owns the session/profile state and the auth + deep-link subscriptions.
+ * Owns the session/profile state and the auth subscription.
  */
 export function AuthProvider({ children }: PropsWithChildren) {
   // Auth state shared with the whole app through the context value below.
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [recoveryTokens, setRecoveryTokens] = useState<RecoveryTokens | null>(null);
+  const [recoveryEmail, setRecoveryEmail] = useState<string | null>(null);
 
   // Loads the signed-in user's profile row. On a request error the previous
   // profile value is left as it was.
@@ -202,28 +174,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, [fetchProfile]);
 
-  // Runs independently of the onAuthStateChange subscription above — this is
-  // about catching the recovery deep link, not session state, so it doesn't
-  // touch that listener at all.
-  useEffect(() => {
-    let mounted = true;
-    // Cold start: the app was launched by tapping the recovery link.
-    Linking.getInitialURL().then((url) => {
-      if (!mounted) return;
-      const tokens = parseRecoveryTokens(url);
-      if (tokens) setRecoveryTokens(tokens);
-    });
-    // Warm start: the link was tapped while the app was already running.
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      const tokens = parseRecoveryTokens(url);
-      if (tokens) setRecoveryTokens(tokens);
-    });
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
-
   // Called by onboarding.tsx and edit-profile.tsx after they write to `profiles`.
   const refreshProfile = useCallback(async () => {
     if (session?.user) await fetchProfile(session.user.id);
@@ -236,12 +186,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   // Ends recovery mode; the normal session-based guards take over again.
   const completePasswordRecovery = useCallback(() => {
-    setRecoveryTokens(null);
+    setRecoveryEmail(null);
   }, []);
 
   // Expose state and actions to every descendant via useAuth().
   return (
-    <AuthContext.Provider value={{ session, profile, loading, refreshProfile, signOut, recoveryTokens, completePasswordRecovery }}>
+    <AuthContext.Provider value={{ session, profile, loading, refreshProfile, signOut, recoveryEmail, startPasswordRecovery: setRecoveryEmail, completePasswordRecovery }}>
       {children}
     </AuthContext.Provider>
   );

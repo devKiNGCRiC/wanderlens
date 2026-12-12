@@ -38,6 +38,8 @@ import { useAuth } from '@/context/AuthProvider';
 import { friendlyError } from '@/lib/friendlyError';
 import { TrailMap } from '@/components/TrailMap';
 import { LegLabel, TrailPlanSummary } from '@/components/TrailPlan';
+import { Button } from '@/components/Button';
+import { ReportSheet } from '@/components/ReportSheet';
 
 // Genre focus chips. 'Any' is sent to the AI as null (no genre preference).
 const GENRES = ['Any', 'Street', 'Landscape', 'Portrait', 'Astro', 'Wildlife', 'Architecture', 'Travel'];
@@ -65,6 +67,7 @@ export default function TrailGenerator() {
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [trail, setTrail] = useState<{ stops: TrailStop[]; summary: string } | null>(null);
+  const [reporting, setReporting] = useState(false);
   // Where the user was when the trail was generated: the map's "you" dot and
   // the first leg of the walking estimate.
   const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);
@@ -208,9 +211,15 @@ export default function TrailGenerator() {
                 <><Ionicons name="bookmark-outline" size={15} color={theme.color.gold} /><Text style={styles.saveBtnText}>Save this trail</Text></>
               )}
             </Pressable>
+            <Button label="Report this suggestion" icon="flag-outline" variant="ghost" size="sm" haptic={false} onPress={() => setReporting(true)} style={styles.reportBtn} />
           </View>
         )}
       </ScrollView>
+      <ReportSheet
+        useAlert
+        target={reporting && trail ? { type: 'ai_trail', text: [trail.summary, ...trail.stops.map((s) => `${s.title}: ${s.tip}`)].join('\n') } : null}
+        onClose={() => setReporting(false)}
+      />
     </ScreenBackground>
   );
 }
@@ -246,6 +255,7 @@ const styles = StyleSheet.create({
   // Save button
   saveBtn: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.color.gold, borderRadius: theme.radius.md, paddingVertical: 13, marginTop: 6 },
   saveBtnDone: { opacity: 0.7 },
+  reportBtn: { marginTop: theme.space[2] },
   saveBtnText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.gold },
   pressed: { opacity: 0.8 },
 });

@@ -1,6 +1,16 @@
 // Form validation messages: name only what's missing.
 import { describe, it, expect } from '@jest/globals';
-import { missingNames, joinNames, stillNeeded, looksLikeEmail } from '@/lib/validation';
+import { missingNames, joinNames, stillNeeded, looksLikeEmail, usernameProblem } from '@/lib/validation';
+
+describe('usernameProblem', () => {
+  it('accepts normal usernames', () => {
+    for (const name of ['kingcric', 'raj_roy.28', 'a-b-c-d', 'x'.repeat(30)]) expect(usernameProblem(name)).toBeNull();
+  });
+  it('rejects short, long, odd-character and reserved names', () => {
+    // The last one uses a Cyrillic "а" to imitate a Latin one.
+    for (const name of ['raj', 'x'.repeat(31), 'raj roy', 'admin', 'r\u0430jroy']) expect(usernameProblem(name)).not.toBeNull();
+  });
+});
 
 describe('joinNames', () => {
   it('handles zero, one, two and many names', () => {

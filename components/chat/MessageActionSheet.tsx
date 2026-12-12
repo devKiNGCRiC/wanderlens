@@ -4,7 +4,7 @@
  * Purpose: in a chat thread (app/chat/[id].tsx), long-pressing a message
  * bubble opens this centred card with a row of quick-reaction emoji, a
  * Reply action, and, for single-photo messages only, "Save photo" and
- * "Save as polaroid".
+ * "Save as polaroid". Other people's messages also get "Report message".
  *
  * How it works:
  * - Stateless and callback-driven. The screen decides which message it is
@@ -30,6 +30,7 @@ const QUICK_EMOJI = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
  * onReact: add or remove the given emoji reaction (the parent toggles).
  * showSaveOptions: true for image messages; enables the save rows below.
  * onSavePhoto / onSaveAsPolaroid: optional save handlers.
+ * onReport: pass it only for other people's messages; adds the Report row.
  */
 type Props = {
   visible: boolean;
@@ -39,10 +40,11 @@ type Props = {
   showSaveOptions?: boolean;
   onSavePhoto?: () => void;
   onSaveAsPolaroid?: () => void;
+  onReport?: () => void;
 };
 
 /** Renders the per-message action card. */
-export function MessageActionSheet({ visible, onClose, onReply, onReact, showSaveOptions, onSavePhoto, onSaveAsPolaroid }: Props) {
+export function MessageActionSheet({ visible, onClose, onReply, onReact, showSaveOptions, onSavePhoto, onSaveAsPolaroid, onReport }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       {/* Backdrop: tap outside to dismiss */}
@@ -75,6 +77,13 @@ export function MessageActionSheet({ visible, onClose, onReply, onReact, showSav
             <Pressable style={styles.row} onPress={() => { onSaveAsPolaroid(); onClose(); }}>
               <Ionicons name="images-outline" size={18} color={theme.color.cream} />
               <Text style={styles.rowText}>Save as polaroid</Text>
+            </Pressable>
+          )}
+          {/* Closes first: the reasons sheet is a second modal. */}
+          {onReport && (
+            <Pressable style={styles.row} onPress={() => { onClose(); onReport(); }} accessibilityRole="button">
+              <Ionicons name="flag-outline" size={18} color={theme.color.ember} />
+              <Text style={[styles.rowText, { color: theme.color.ember }]}>Report message</Text>
             </Pressable>
           )}
         </Pressable>

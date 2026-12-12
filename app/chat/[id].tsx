@@ -67,6 +67,7 @@ import { useUserLocation } from '@/hooks/useUserLocation';
 import { Avatar } from '@/components/Avatar';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { ActionSheet } from '@/components/ActionSheet';
+import { ReportSheet, type ReportTarget } from '@/components/ReportSheet';
 import { ImageViewer } from '@/components/ImageViewer';
 import { DELETED_ACCOUNT_LABEL } from '@/lib/profiles';
 import { MessageBubble, type MessageItem } from '@/components/chat/MessageBubble';
@@ -175,7 +176,7 @@ export default function ChatThread() {
   // full-screen image viewer (which also remembers which message/attachment
   // it came from, so "Save as polaroid" knows what to capture).
   const [menuVisible, setMenuVisible] = useState(false);
-  const [reportSheetVisible, setReportSheetVisible] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [viewerMessage, setViewerMessage] = useState<LocalMessage | null>(null);
   const [viewerAttachmentIndex, setViewerAttachmentIndex] = useState<number | undefined>(undefined);
@@ -1255,16 +1256,6 @@ export default function ChatThread() {
     ]);
   }
   /**
-   * Files a report against the other person through the `report_content` RPC
-   * with the reason chosen in the report sheet, then thanks the user.
-   */
-  async function submitReport(reason: string) {
-    if (!otherUser) return;
-    const { error } = await supabase.rpc('report_content', { p_target_type: 'user', p_target_id: otherUser.id, p_reason: reason });
-    if (error) toast.error(friendlyError(error, "Couldn't send the report. Try again."));
-    else toast.success("Thanks. We'll review this.");
-  }
-  /**
    * Opens the "..." chat menu. Waits until we know what the conversation is
    * (a group, or a 1:1 with the other person loaded), since the menu options
    * depend on it.
@@ -1523,7 +1514,7 @@ export default function ChatThread() {
         )}
 
         {/* Message-request banner: someone I'm not connected with messaged me; Accept moves it to my inbox. */}
-        {myStatus === 'request' && <RequestBanner name={name} onAccept={acceptRequest} />}
+        {myStatus === 'request' && <RequestBanner name={name} onAccept={acceptRequest} isGroup={!!conversationInfo?.is_group} />}
 
         {/* Reply preview above the composer while replying to a message, with a cancel button. */}
         {replyingTo && (
@@ -1573,7 +1564,7 @@ export default function ChatThread() {
         )}
       </KeyboardAvoidingView>
 
-      {/* Long-press sheet on a message: reply, react, and (for photos) save options. */}
+      {/* Long-press sheet on a message: reply, react, (for photos) save options, and report on other people's. */}
       <MessageActionSheet
         visible={!!actionSheetFor}
         onClose={() => setActionSheetFor(null)}
@@ -1582,9 +1573,10 @@ export default function ChatThread() {
         showSaveOptions={actionSheetFor?.message_type === 'image'}
         onSavePhoto={() => actionSheetFor && handleSavePhoto(actionSheetFor)}
         onSaveAsPolaroid={() => actionSheetFor && handleSaveAsPolaroid(actionSheetFor)}
+        onReport={actionSheetFor && actionSheetFor.sender_id !== myUserId ? () => setReportTarget({ type: 'message', id: actionSheetFor.id }) : undefined}
       />
 
-      {/* The "..." chat menu. Groups: clear / group info / leave. 1:1: clear / delete / block / report. */}
+      {/* The "..." chat menu. Groups: clear / group info / leave / report. 1:1: clear / delete / block / report. */}
       <ActionSheet
         visible={menuVisible}
         onClose={() => setMenuVisible(false)}
@@ -1593,6 +1585,7 @@ export default function ChatThread() {
           { key: 'clear', label: 'Clear chat', icon: 'brush-outline', onPress: handleClear },
           { key: 'info', label: 'Group info', icon: 'information-circle-outline', onPress: () => router.push({ pathname: '/group/[id]', params: { id: id as string } }) },
           { key: 'leave', label: 'Leave group', icon: 'exit-outline', destructive: true, onPress: handleLeaveGroup },
+          { key: 'report', label: 'Report group', icon: 'flag-outline', destructive: true, onPress: () => setReportTarget({ type: 'conversation', id: id as string }) },
         ] : otherDeleted ? [
           // Nobody left to block or report; only this side of the chat can be tidied up.
           { key: 'clear', label: 'Clear chat', icon: 'brush-outline', onPress: handleClear },
@@ -1601,22 +1594,12 @@ export default function ChatThread() {
           { key: 'clear', label: 'Clear chat', icon: 'brush-outline', onPress: handleClear },
           { key: 'delete', label: 'Delete chat', icon: 'trash-outline', destructive: true, onPress: handleDelete },
           { key: 'block', label: myBlocked ? 'Unblock' : 'Block', icon: myBlocked ? 'lock-open-outline' : 'lock-closed-outline', destructive: !myBlocked, onPress: toggleBlock },
-          { key: 'report', label: 'Report', icon: 'flag-outline', destructive: true, onPress: () => setReportSheetVisible(true) },
+          { key: 'report', label: 'Report', icon: 'flag-outline', destructive: true, onPress: () => otherUser && setReportTarget({ type: 'user', id: otherUser.id }) },
         ]}
       />
 
-      {/* Report reasons, opened from "Report" in the chat menu. Each maps to a report_content reason code. */}
-      <ActionSheet
-        visible={reportSheetVisible}
-        onClose={() => setReportSheetVisible(false)}
-        title="Report this person?"
-        options={[
-          { key: 'spam', label: 'Spam', onPress: () => submitReport('spam') },
-          { key: 'harassment', label: 'Harassment', onPress: () => submitReport('harassment') },
-          { key: 'inappropriate', label: 'Inappropriate content', onPress: () => submitReport('inappropriate_content') },
-          { key: 'other', label: 'Other', onPress: () => submitReport('other') },
-        ]}
-      />
+      {/* Report reasons, for the person, the group or a single message. */}
+      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
 
       {/* Full-screen photo viewer. "Save as polaroid" is offered for image messages and for a single photo opened from a gallery. */}
       <ImageViewer

@@ -51,6 +51,7 @@ import { PhotoCarousel } from '@/components/PhotoCarousel';
 import { fetchSpotPhotos, photosFor, fetchSpotStoragePaths, removeSpotFiles, type SpotPhoto } from '@/lib/spotPhotos';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { ActionSheet } from '@/components/ActionSheet';
+import { ReportSheet, type ReportTarget } from '@/components/ReportSheet';
 import { formatTimeAgo } from '@/lib/formatTimeAgo';
 import { formatDMS, formatPlaceLine, formatDecimalCoords } from '@/lib/geocoding';
 import { SpotDetailSkeleton } from '@/components/skeletons/SpotDetailSkeleton';
@@ -151,6 +152,7 @@ export default function SpotDetail() {
   const [myNotes, setMyNotes] = useState<{ id: string; title: string }[]>([]);
   // Comment being acted on via long-press sheet, and the comment currently being edited inline.
   const [commentActionTarget, setCommentActionTarget] = useState<CommentRow | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [editingComment, setEditingComment] = useState<{ id: string; text: string } | null>(null);
 
   /**
@@ -275,7 +277,10 @@ export default function SpotDetail() {
     const { error } = await supabase.from('spot_comments').insert({
       spot_id: spot.id, user_id: session.user.id, content: commentText.trim(), parent_comment_id: replyingTo?.id ?? null,
     });
-    if (!error) { setCommentText(''); setReplyingTo(null); load(); }
+    if (error) { toast.error(friendlyError(error, "Couldn't post your comment. Try again.")); return; }
+    setCommentText('');
+    setReplyingTo(null);
+    load();
   }
 
   /**
@@ -283,11 +288,7 @@ export default function SpotDetail() {
    * wrote it or owns the spot; otherwise the long-press does nothing.
    */
   function openCommentActions(comment: CommentRow) {
-    if (!session) return;
-    const isMine = comment.user_id === session.user.id;
-    const isSpotOwner = spot?.created_by === session.user.id;
-    if (!isMine && !isSpotOwner) return;
-    setCommentActionTarget(comment);
+    if (session) setCommentActionTarget(comment);
   }
 
   /** Switches a comment into inline edit mode, seeded with its current text. */
@@ -540,7 +541,13 @@ export default function SpotDetail() {
             </Pressable>
           </View>
 
-          {/* Edit and Delete, visible only to the spot's creator. */}
+          {/* Edit and Delete for the spot's creator, Report for everyone else. */}
+          {session && spot.created_by !== session.user.id && (
+            <Pressable onPress={() => setReportTarget({ type: 'spot', id: spot.id })} style={[styles.ownerBtn, styles.reportBtn]} accessibilityRole="button" accessibilityLabel="Report this spot">
+              <Ionicons name="flag-outline" size={14} color={theme.color.muted} />
+              <Text style={styles.reportBtnText}>Report spot</Text>
+            </Pressable>
+          )}
           {spot.created_by === session?.user.id && (
             <View style={styles.ownerRow}>
               {/* Edit reuses Add Spot in edit mode; it refreshes this screen on the way back (useFocusEffect). */}
@@ -585,7 +592,7 @@ export default function SpotDetail() {
 
           {grouped.map((c) => (
             <View key={c.id} style={{ marginBottom: 16 }}>
-              {/* Long-press a comment for edit/delete; tap avatar or name for the profile. */}
+              {/* Long-press a comment (or its "...") for edit/delete/report; tap avatar or name for the profile. */}
               <Pressable style={styles.commentRow} onLongPress={() => openCommentActions(c)} delayLongPress={250}>
                 <Pressable onPress={() => goToProfile(c.user_id)}>
                   <View style={styles.commentAvatar}>
@@ -601,6 +608,7 @@ export default function SpotDetail() {
                         style={styles.commentEditInput}
                         value={editingComment.text}
                         onChangeText={(text) => setEditingComment({ id: c.id, text })}
+                        maxLength={1000}
                         multiline
                         autoFocus
                       />
@@ -616,6 +624,9 @@ export default function SpotDetail() {
                         <Text style={styles.commentTimeAgo}>{formatTimeAgo(c.created_at)}</Text>
                         <Pressable onPress={() => setReplyingTo({ id: c.id, handle: nameOf(c) })}>
                           <Text style={styles.commentActionText}>Reply</Text>
+                        </Pressable>
+                        <Pressable onPress={() => openCommentActions(c)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`More options for ${nameOf(c)}'s comment`}>
+                          <Ionicons name="ellipsis-horizontal" size={14} color={theme.color.muted} />
                         </Pressable>
                       </View>
                     </>
@@ -643,6 +654,7 @@ export default function SpotDetail() {
                           style={styles.commentEditInput}
                           value={editingComment.text}
                           onChangeText={(text) => setEditingComment({ id: r.id, text })}
+                          maxLength={1000}
                           multiline
                           autoFocus
                         />
@@ -658,6 +670,9 @@ export default function SpotDetail() {
                           <Text style={styles.commentTimeAgo}>{formatTimeAgo(r.created_at)}</Text>
                           <Pressable onPress={() => setReplyingTo({ id: c.id, handle: nameOf(r) })}>
                             <Text style={styles.commentActionText}>Reply</Text>
+                          </Pressable>
+                          <Pressable onPress={() => openCommentActions(r)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`More options for ${nameOf(r)}'s comment`}>
+                            <Ionicons name="ellipsis-horizontal" size={14} color={theme.color.muted} />
                           </Pressable>
                         </View>
                       </>
@@ -685,14 +700,13 @@ export default function SpotDetail() {
       )}
       {/* Comment composer pinned at the bottom, padded for the device's safe-area inset. */}
       <View style={[styles.commentInputRow, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-        <TextInput ref={commentInputRef} style={styles.commentInput} placeholder={replyingTo ? `Reply to ${replyingTo.handle}...` : 'Add a comment...'} placeholderTextColor={theme.color.muted} value={commentText} onChangeText={setCommentText} />
+        <TextInput ref={commentInputRef} style={styles.commentInput} placeholder={replyingTo ? `Reply to ${replyingTo.handle}...` : 'Add a comment...'} placeholderTextColor={theme.color.muted} value={commentText} onChangeText={setCommentText} maxLength={1000} />
         <Pressable hitSlop={3} accessibilityRole="button" accessibilityLabel="Post comment" onPress={submitComment} style={styles.sendBtn}><Ionicons name="send" size={17} color={theme.color.dusk} /></Pressable>
       </View>
 
       {/* Full-screen photo viewer, showing the styled version when one exists. */}
       <ImageViewer visible={viewerVisible} uri={viewerIndex === 0 ? (styledPhotoUrl ?? photos[0]?.photo_url) : photos[viewerIndex]?.photo_url} onClose={() => setViewerVisible(false)} />
 
-      {/* Comment action sheet: Edit is offered only on your own comment; Delete always (sheet opens only for author or spot owner). */}
       <ActionSheet
         visible={shareSheetVisible}
         onClose={() => setShareSheetVisible(false)}
@@ -702,16 +716,20 @@ export default function SpotDetail() {
           { key: 'out', label: 'Share outside the app', icon: 'share-social-outline', onPress: () => setTimeout(handleShare, 300) },
         ]}
       />
+      {/* Comment actions. Your own: edit, delete. Someone else's: report, plus delete if it's your spot. */}
       <ActionSheet
         visible={!!commentActionTarget}
         onClose={() => setCommentActionTarget(null)}
         options={[
           ...(commentActionTarget?.user_id === session?.user.id
             ? [{ key: 'edit', label: 'Edit', icon: 'create-outline' as const, onPress: () => commentActionTarget && startEditComment(commentActionTarget) }]
+            : [{ key: 'report', label: 'Report comment', icon: 'flag-outline' as const, destructive: true, onPress: () => commentActionTarget && setReportTarget({ type: 'comment', id: commentActionTarget.id }) }]),
+          ...(session && [commentActionTarget?.user_id, spot.created_by].includes(session.user.id)
+            ? [{ key: 'delete', label: 'Delete', icon: 'trash-outline' as const, destructive: true, onPress: () => commentActionTarget && deleteComment(commentActionTarget) }]
             : []),
-          { key: 'delete', label: 'Delete', icon: 'trash-outline' as const, destructive: true, onPress: () => commentActionTarget && deleteComment(commentActionTarget) },
         ]}
       />
+      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </KeyboardAvoidingView>
     </ScreenBackground>
   );
@@ -769,6 +787,8 @@ const styles = StyleSheet.create({
   actionText: { fontFamily: theme.font.body, fontSize: theme.type.small, color: theme.color.cream },
   ownerRow: { flexDirection: 'row', gap: 24, marginTop: 12 },
   ownerBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  reportBtn: { alignSelf: 'flex-start', marginTop: 4 },
+  reportBtnText: { color: theme.color.muted, fontFamily: theme.font.bodyRegular, fontSize: theme.type.caption },
   editBtnText: { color: theme.color.gold, fontFamily: theme.font.body, fontSize: theme.type.small },
   deleteBtnText: { color: theme.color.ember, fontFamily: theme.font.body, fontSize: theme.type.small },
   // Notes section

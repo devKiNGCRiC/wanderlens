@@ -259,7 +259,7 @@ export default function Onboarding() {
                 {genres.filter((g) => ![...CORE_GENRES, ...MORE_GENRES].includes(g)).map((g) => <Chip key={g} label={g} selected onPress={() => toggleGenre(g)} />)}
               </View>
               <View style={styles.customRow}>
-                <TextInput style={[styles.input, styles.flex]} placeholder="Add your own genre" placeholderTextColor={theme.color.muted} value={customGenre} onChangeText={setCustomGenre} onSubmitEditing={addCustomGenre} returnKeyType="done" />
+                <TextInput style={[styles.input, styles.flex]} placeholder="Add your own genre" placeholderTextColor={theme.color.muted} value={customGenre} onChangeText={setCustomGenre} maxLength={40} onSubmitEditing={addCustomGenre} returnKeyType="done" />
                 <Button label="Add" variant="ghost" size="sm" onPress={addCustomGenre} disabled={!customGenre.trim()} />
               </View>
 
@@ -270,7 +270,7 @@ export default function Onboarding() {
                 {placeInterests.filter((p) => ![...CORE_PLACES, ...MORE_PLACES].includes(p)).map((p) => <Chip key={p} label={p} selected onPress={() => togglePlace(p)} />)}
               </View>
               <View style={styles.customRow}>
-                <TextInput style={[styles.input, styles.flex]} placeholder="Add your own place type" placeholderTextColor={theme.color.muted} value={customPlace} onChangeText={setCustomPlace} onSubmitEditing={addCustomPlace} returnKeyType="done" />
+                <TextInput style={[styles.input, styles.flex]} placeholder="Add your own place type" placeholderTextColor={theme.color.muted} value={customPlace} onChangeText={setCustomPlace} maxLength={40} onSubmitEditing={addCustomPlace} returnKeyType="done" />
                 <Button label="Add" variant="ghost" size="sm" onPress={addCustomPlace} disabled={!customPlace.trim()} />
               </View>
             </>
@@ -279,7 +279,7 @@ export default function Onboarding() {
           {step === 2 && (
             <>
               <FieldLabel text="Home city" missing={showMissing && !homeCity.trim()} style={styles.label} />
-              <TextInput style={styles.input} placeholder="e.g. Guwahati" placeholderTextColor={theme.color.muted} value={homeCity} onChangeText={setHomeCity} autoCapitalize="words" />
+              <TextInput style={styles.input} placeholder="e.g. Guwahati" placeholderTextColor={theme.color.muted} value={homeCity} onChangeText={setHomeCity} maxLength={120} autoCapitalize="words" />
 
               <Text style={styles.label}>Country <Text style={styles.optional}>(optional)</Text></Text>
               <Pressable style={styles.input} onPress={() => setCountryPickerVisible(true)} accessibilityRole="button" accessibilityLabel={country ? `Country, ${country}. Change` : 'Choose your country'}>

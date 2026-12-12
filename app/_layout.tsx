@@ -19,7 +19,7 @@
  * - The Stack is split into four `<Stack.Protected>` blocks. Each has a
  *   `guard` boolean; screens inside a block exist only while its guard is
  *   true. The guards are written so exactly one is true at any moment:
- *     1. Password recovery (recovery deep link in progress)
+ *     1. Password recovery (emailed code and new password)
  *     2. Signed in and onboarded: the real app (tabs + modals)
  *     3. Signed in, not yet onboarded: the onboarding screen
  *     4. Signed out: the (auth) group (login / signup / forgot password)
@@ -106,8 +106,8 @@ function RootNavigator() {
   });
   // Auth state from context/AuthProvider.tsx. `loading` is true until the
   // first onAuthStateChange event has resolved the session (and profile).
-  // `recoveryTokens` is set when the app was opened from a password-reset link.
-  const { session, profile, loading, recoveryTokens } = useAuth();
+  // `recoveryEmail` is set while a password reset is under way.
+  const { session, profile, loading, recoveryEmail } = useAuth();
 
   // A font that fails to load must not leave the app stuck on the splash:
   // carry on with system fonts in that case.
@@ -129,7 +129,7 @@ function RootNavigator() {
   // null/undefined value into a strict boolean. A signed-in user whose
   // profile hasn't loaded counts as not onboarded.
   const isOnboarded = !!profile?.onboarded;
-  const inRecovery = !!recoveryTokens;
+  const inRecovery = !!recoveryEmail;
 
   // Stack.Protected (expo-router): screens inside it are only reachable while
   // `guard` is true; when the guard flips to false the user is redirected
@@ -140,9 +140,9 @@ function RootNavigator() {
   //   !inRecovery && !session             -> (auth)
   return (
     <Stack>
-      {/* Highest priority and mutually exclusive with the three below — a
-          recovery-link tap must always land here, regardless of whether the
-          user happens to already have a normal session. */}
+      {/* Highest priority and mutually exclusive with the three below — the
+          emailed code signs the user in, and that must not skip past setting
+          a new password. */}
       <Stack.Protected guard={inRecovery}>
         <Stack.Screen name="reset-password" options={{ headerShown: false }} />
       </Stack.Protected>

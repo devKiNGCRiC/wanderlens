@@ -31,16 +31,14 @@ import { theme } from '@/constants/theme';
 import { AuthScreen } from '@/components/AuthScreen';
 import { TextField } from '@/components/TextField';
 import { Button } from '@/components/Button';
-import { looksLikeEmail } from '@/lib/validation';
+import { looksLikeEmail, usernameProblem, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH } from '@/lib/validation';
 import { USERNAME_MIN_LENGTH } from '@/lib/profiles';
 import { friendlyError } from '@/lib/friendlyError';
 import { useToast } from '@/context/ToastProvider';
 
-/** Live username check: idle (empty), too short, checking, or the RPC's answer. */
-type UsernameStatus = 'idle' | 'short' | 'checking' | 'available' | 'taken';
+/** Live username check: idle (empty), too short, not allowed, checking, or the RPC's answer. */
+type UsernameStatus = 'idle' | 'short' | 'invalid' | 'checking' | 'available' | 'taken';
 type Errors = Partial<Record<'name' | 'username' | 'email' | 'password', string>>;
-
-const PASSWORD_MIN_LENGTH = 6;
 
 export default function SignUp() {
   const toast = useToast();
@@ -63,6 +61,7 @@ export default function SignUp() {
     const clean = username.trim().toLowerCase();
     if (clean.length === 0) { setUsernameStatus('idle'); return; }
     if (clean.length < USERNAME_MIN_LENGTH) { setUsernameStatus('short'); return; }
+    if (usernameProblem(clean)) { setUsernameStatus('invalid'); return; }
     setUsernameStatus('checking');
     let cancelled = false;
     const timeout = setTimeout(async () => {
@@ -79,7 +78,7 @@ export default function SignUp() {
     const next: Errors = {};
     if (!fullName.trim()) next.name = 'Enter your name.';
     if (!username.trim()) next.username = 'Choose a username.';
-    else if (username.trim().length < USERNAME_MIN_LENGTH) next.username = `Use at least ${USERNAME_MIN_LENGTH} characters.`;
+    else if (usernameProblem(username.trim().toLowerCase())) next.username = usernameProblem(username.trim().toLowerCase())!;
     else if (usernameStatus === 'taken') next.username = 'That username is taken. Try another.';
     if (!email.trim()) next.email = 'Enter your email.';
     else if (!looksLikeEmail(email)) next.email = "That doesn't look like an email address.";
@@ -115,6 +114,7 @@ export default function SignUp() {
 
   const usernameHint =
     usernameStatus === 'short' ? `At least ${USERNAME_MIN_LENGTH} characters`
+      : usernameStatus === 'invalid' ? usernameProblem(username.trim().toLowerCase())
       : usernameStatus === 'available' ? 'Nice, that one is free'
         : usernameStatus === 'taken' ? 'That username is taken'
           : null;
@@ -126,6 +126,7 @@ export default function SignUp() {
         placeholder="Your name"
         value={fullName}
         onChangeText={(v) => { setFullName(v); clear('name'); }}
+        maxLength={80}
         error={errors.name}
         autoCapitalize="words"
         autoComplete="name"
@@ -141,6 +142,7 @@ export default function SignUp() {
         placeholder="yourname"
         value={username}
         onChangeText={(v) => { setUsername(v); clear('username'); }}
+        maxLength={USERNAME_MAX_LENGTH}
         error={errors.username ?? (usernameStatus === 'taken' ? usernameHint : null)}
         hint={usernameStatus === 'taken' ? null : usernameHint}
         hintTone={usernameStatus === 'available' ? 'success' : 'muted'}

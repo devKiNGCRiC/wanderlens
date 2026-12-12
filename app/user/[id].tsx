@@ -38,12 +38,14 @@ import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
 import { ImageViewer } from '@/components/ImageViewer';
 import { ActionSheet } from '@/components/ActionSheet';
+import { ReportSheet } from '@/components/ReportSheet';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { PolaroidGridItem, rotationFor } from '@/components/PolaroidGridItem';
 import { flagEmoji, COUNTRIES } from '@/constants/countries';
 import { formatUserType } from '@/lib/formatUserType';
 import { TripStatusLine } from '@/components/TripStatusLine';
 import { spotHref } from '@/lib/spotLinks';
+import { friendlyError } from '@/lib/friendlyError';
 import { useToast } from '@/context/ToastProvider';
 
 /** A user's public profile row from the profiles table. */
@@ -133,8 +135,9 @@ export default function PublicProfile() {
   /** Sends a connection request (new pending row with the viewer as requester). */
   async function sendRequest() {
     if (!session || !id) return;
-    const { data } = await supabase.from('connections').insert({ requester_id: session.user.id, recipient_id: id }).select('id').single();
-    if (data) setConn({ id: data.id, status: 'pending', isRequester: true });
+    const { data, error } = await supabase.from('connections').insert({ requester_id: session.user.id, recipient_id: id }).select('id').single();
+    if (error || !data) { toast.error(friendlyError(error, "Couldn't send the request. Try again.")); return; }
+    setConn({ id: data.id, status: 'pending', isRequester: true });
   }
   /** Withdraws the viewer's own pending request by deleting the row. */
   async function cancelRequest() {
@@ -197,13 +200,6 @@ export default function PublicProfile() {
         if (error) showActionError(); else setMyBlocked(true);
       } },
     ]);
-  }
-  /** Files a report about this user via the report_content RPC; thanks the viewer only if it went through. */
-  async function submitReport(reason: string) {
-    if (!id) return;
-    const { error } = await supabase.rpc('report_content', { p_target_type: 'user', p_target_id: id, p_reason: reason });
-    if (error) toast.error("Couldn't send the report. Check your connection and try again.");
-    else toast.success("Thanks. We'll review this.");
   }
   /** Opens the "..." menu (Block / Report). */
   function openMenu() {
@@ -354,18 +350,8 @@ export default function PublicProfile() {
         ]}
       />
 
-      {/* Report reasons sheet; each option submits a report_content call. */}
-      <ActionSheet
-        visible={reportSheetVisible}
-        onClose={() => setReportSheetVisible(false)}
-        title="Report this person?"
-        options={[
-          { key: 'spam', label: 'Spam', onPress: () => submitReport('spam') },
-          { key: 'harassment', label: 'Harassment', onPress: () => submitReport('harassment') },
-          { key: 'inappropriate', label: 'Inappropriate content', onPress: () => submitReport('inappropriate_content') },
-          { key: 'other', label: 'Other', onPress: () => submitReport('other') },
-        ]}
-      />
+      {/* Report reasons, opened from "Report" in the menu. */}
+      <ReportSheet target={reportSheetVisible && id ? { type: 'user', id } : null} onClose={() => setReportSheetVisible(false)} />
     </ScreenBackground>
   );
 }

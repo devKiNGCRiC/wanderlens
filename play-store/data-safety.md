@@ -49,4 +49,4 @@ Notes on specific rows:
 - **Content rating questionnaire:** user-generated content (yes), users can interact or exchange messages (yes), shares location with other users (yes, spot locations and shared locations in chat), no violence or gambling. Expect a teen or mature rating because of user interaction.
 - **Target audience:** **18+**, matching the privacy policy.
 - **Government apps, financial features, health:** No.
-- **Generative AI:** declare it. Trail suggestions and caption suggestions are AI-generated. Google Play requires a way to report offensive AI output, and the "Report this suggestion" option is still to be built.
+- **Generative AI:** declare it. Trail suggestions and caption suggestions are AI-generated. Google Play requires a way to report offensive AI output: both have a "Report this suggestion" button (`components/ReportSheet.tsx`). Spots, comments, messages, groups and people can be reported too.

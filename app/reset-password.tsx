@@ -1,29 +1,24 @@
 /**
- * Route: /reset-password, "Set a new password" screen reached from the
- * password-recovery email link.
+ * Route: /reset-password, enter the emailed code and a new password.
  *
- * Purpose: finishes the forgot-password flow. When the user taps the link in
- * Supabase's recovery email, AuthProvider parses the access/refresh tokens out
- * of the deep link into `recoveryTokens`. app/_layout.tsx puts this screen in
- * its own `<Stack.Protected guard={inRecovery}>` block, which takes priority
- * over every other guard, so the user lands here even if already signed in.
+ * Purpose: step two of the forgot-password flow. forgot-password.tsx sets
+ * `recoveryEmail` in AuthProvider, and app/_layout.tsx puts this screen in its
+ * own `<Stack.Protected guard={inRecovery}>` block, which takes priority over
+ * every other guard.
  *
  * How it works:
- * - On mount, calls `supabase.auth.setSession(recoveryTokens)` to sign in with
- *   the one-time recovery tokens; until that resolves a spinner is shown.
- * - Submitting calls `supabase.auth.updateUser({ password })`, which changes
- *   the password of the now-signed-in user.
- * - Success, an expired link, or Cancel all end with
- *   `completePasswordRecovery()`, which clears `recoveryTokens`. That flips the
- *   guard in _layout, so the router moves the user to the app (or to login if
- *   Cancel signed them out). This screen never navigates by itself.
+ * - Submitting checks the code with `supabase.auth.verifyOtp`, which signs the
+ *   user in, then sets the password with `supabase.auth.updateUser`.
+ * - A code only works once. If it was accepted but the password was refused,
+ *   `verified` stays true and the next try only sets the password.
+ * - Success and Cancel both end with `completePasswordRecovery()`. That flips
+ *   the guard in _layout, so the router moves the user to the app (or to
+ *   login). This screen never navigates by itself.
  *
- * Why: the recovery state is kept separate from `session` (see the comment on
- * `recoveryTokens` in context/AuthProvider.tsx) so that establishing a session
- * here doesn't look like a normal login and skip the password step.
+ * Why a code and not a link: see `recoveryEmail` in context/AuthProvider.tsx.
  */
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
@@ -31,102 +26,115 @@ import { AuthScreen } from '@/components/AuthScreen';
 import { TextField } from '@/components/TextField';
 import { Button } from '@/components/Button';
 import { friendlyError } from '@/lib/friendlyError';
+import { PASSWORD_MIN_LENGTH } from '@/lib/validation';
 import { useToast } from '@/context/ToastProvider';
 
-const PASSWORD_MIN_LENGTH = 6;
-
-/**
- * Reset-password screen. Exchanges the recovery tokens for a session, then
- * lets the user enter and confirm a new password. Problems show under the
- * fields; success shows a toast (it survives the redirect into the app).
- */
 export default function ResetPassword() {
   const toast = useToast();
-  const { recoveryTokens, completePasswordRecovery } = useAuth();
-  const [ready, setReady] = useState(false);
+  const { recoveryEmail, completePasswordRecovery } = useAuth();
+  const [code, setCode] = useState('');
+  const [verified, setVerified] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  // Sign in with the one-time recovery tokens. An expired or reused link
-  // fails here; the user must acknowledge that before leaving, so it stays an Alert.
-  useEffect(() => {
-    if (!recoveryTokens) return;
-    supabase.auth.setSession(recoveryTokens).then(({ error }) => {
-      if (error) {
-        Alert.alert('Link expired', 'This password reset link is no longer valid. Request a new one.', [
-          { text: 'OK', onPress: completePasswordRecovery },
-        ]);
-        return;
-      }
-      setReady(true);
-    });
-  // completePasswordRecovery comes from AuthProvider; the tokens are the real trigger.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recoveryTokens]);
+  const [resending, setResending] = useState(false);
 
   async function handleSubmit() {
+    if (!recoveryEmail || saving) return;
+    const codeErr = !verified && !code ? 'Enter the code from the email.' : null;
     const pErr = password.length < PASSWORD_MIN_LENGTH ? `Use at least ${PASSWORD_MIN_LENGTH} characters.` : null;
     const cErr = !pErr && password !== confirmPassword ? "The two passwords don't match." : null;
+    setCodeError(codeErr);
     setPasswordError(pErr);
     setConfirmError(cErr);
-    if (pErr || cErr) return;
+    if (codeErr || pErr || cErr) return;
+
     setSaving(true);
+    if (!verified) {
+      const { error } = await supabase.auth.verifyOtp({ email: recoveryEmail, token: code, type: 'recovery' });
+      if (error) {
+        setSaving(false);
+        setCodeError(friendlyError(error, "Couldn't check that code. Try again."));
+        return;
+      }
+      setVerified(true);
+    }
     const { error } = await supabase.auth.updateUser({ password });
     setSaving(false);
     if (error) {
-      toast.error(friendlyError(error, "Couldn't update your password. Try again."));
+      setPasswordError(friendlyError(error, "Couldn't update your password. Try again."));
       return;
     }
     toast.success("Password updated. You're signed in.");
     completePasswordRecovery();
   }
 
-  /** Abandons recovery: signs out of the recovery session, then clears recovery state. */
-  function handleCancel() {
-    supabase.auth.signOut().finally(completePasswordRecovery);
+  async function handleResend() {
+    if (!recoveryEmail) return;
+    setResending(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail);
+    setResending(false);
+    // Same message either way, so it can't reveal who has an account.
+    if (error) console.warn('resetPasswordForEmail failed:', error.message);
+    toast.success('If that address has an account, a new code is on its way. It can take a minute.');
+  }
+
+  /** Abandons the reset. An accepted code has signed the user in, so undo that first. */
+  async function handleCancel() {
+    if (verified) await supabase.auth.signOut();
+    completePasswordRecovery();
   }
 
   return (
-    <AuthScreen title="Set a new password">
-      {!ready ? (
-        <ActivityIndicator color={theme.color.gold} style={styles.spinner} accessibilityLabel="Checking your reset link" />
-      ) : (
-        <>
-          <TextField
-            label="New password"
-            placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
-            value={password}
-            onChangeText={(v) => { setPassword(v); setPasswordError(null); }}
-            error={passwordError}
-            secure
-            autoComplete="new-password"
-            textContentType="newPassword"
-          />
-          <TextField
-            label="Confirm password"
-            placeholder="Type it again"
-            value={confirmPassword}
-            onChangeText={(v) => { setConfirmPassword(v); setConfirmError(null); }}
-            error={confirmError}
-            secure
-            autoComplete="new-password"
-            textContentType="newPassword"
-            returnKeyType="go"
-            onSubmitEditing={handleSubmit}
-          />
-          <Button label="Update password" onPress={handleSubmit} loading={saving} style={styles.submit} />
-          <Button label="Cancel" variant="ghost" haptic={false} disabled={saving} onPress={handleCancel} style={styles.cancel} />
-        </>
+    <AuthScreen
+      title="Set a new password"
+      subtitle={verified ? undefined : `If there's an account for ${recoveryEmail ?? 'that address'}, we've emailed it a code.`}
+    >
+      {!verified && (
+        <TextField
+          label="Code from the email"
+          placeholder="Enter the code"
+          value={code}
+          onChangeText={(v) => { setCode(v.replace(/\D/g, '')); setCodeError(null); }}
+          error={codeError}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+        />
       )}
+      <TextField
+        label="New password"
+        placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
+        value={password}
+        onChangeText={(v) => { setPassword(v); setPasswordError(null); }}
+        error={passwordError}
+        secure
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
+      <TextField
+        label="Confirm password"
+        placeholder="Type it again"
+        value={confirmPassword}
+        onChangeText={(v) => { setConfirmPassword(v); setConfirmError(null); }}
+        error={confirmError}
+        secure
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
+      />
+      <Button label="Update password" onPress={handleSubmit} loading={saving} style={styles.submit} />
+      {!verified && <Button label="Send a new code" variant="ghost" haptic={false} loading={resending} disabled={saving} onPress={handleResend} style={styles.secondary} />}
+      <Button label="Cancel" variant="ghost" haptic={false} disabled={saving} onPress={handleCancel} style={styles.secondary} />
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  spinner: { marginTop: theme.space[8] },
   submit: { marginTop: theme.space[6] },
-  cancel: { marginTop: theme.space[3] },
+  secondary: { marginTop: theme.space[3] },
 });

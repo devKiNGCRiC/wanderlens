@@ -289,6 +289,7 @@ export function MessageComposer({
             placeholderTextColor={theme.color.muted}
             value={value}
             onChangeText={onChangeText}
+            maxLength={4000}
             multiline
           />
           {canSend ? (

@@ -131,6 +131,7 @@ export default function CreateGroupScreen() {
         placeholderTextColor={theme.color.muted}
         value={name}
         onChangeText={setName}
+        maxLength={80}
         autoFocus
       />
 

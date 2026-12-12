@@ -56,6 +56,7 @@ import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/context/AuthProvider';
 import { generateCaption } from '@/lib/ai';
+import { ReportSheet } from '@/components/ReportSheet';
 import { placeDetails, geocodePlace, type PlaceDetails } from '@/lib/geocoding';
 import { LocationDetailsCard } from '@/components/LocationDetailsCard';
 import { Button } from '@/components/Button';
@@ -189,6 +190,9 @@ export default function AddSpot() {
   const [timeOfDay, setTimeOfDay] = useState<string | null>(null);
   const [customMode, setCustomMode] = useState(false);
   const [generatingCaption, setGeneratingCaption] = useState(false);
+  // The last AI suggestion as it came back, so it can be reported even after edits.
+  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+  const [reportingAi, setReportingAi] = useState(false);
   // Set by the first Save that finds something missing: from then on each
   // still-empty required field is flagged next to its label.
   const [showMissing, setShowMissing] = useState(false);
@@ -483,6 +487,7 @@ export default function AddSpot() {
       const result = await generateCaption(base64);
       setTitle(result.title);
       setDescription(result.description);
+      setAiSuggestion(`${result.title}\n${result.description}`);
     } catch (err: any) {
       // lib/ai.ts already turns Edge Function errors into a readable sentence.
       Alert.alert('Could not generate a suggestion', err.message ?? 'Try again, or write your own.');
@@ -878,6 +883,10 @@ export default function AddSpot() {
             accessibilityHint="Uses AI to describe your cover photo. You can edit the result."
           />
         )}
+        {aiSuggestion && !generatingCaption && (
+          <Button label="Report this suggestion" icon="flag-outline" variant="ghost" size="sm" haptic={false} onPress={() => setReportingAi(true)} />
+        )}
+        <ReportSheet useAlert target={reportingAi && aiSuggestion ? { type: 'ai_caption', text: aiSuggestion } : null} onClose={() => setReportingAi(false)} />
 
         <TextField
           label="Title"

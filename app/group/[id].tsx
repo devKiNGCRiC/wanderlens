@@ -414,13 +414,14 @@ export default function GroupInfoScreen() {
         {/* Inline edit form (admins) vs. read-only name, member count and description. */}
         {editing ? (
           <View style={styles.editForm}>
-            <TextInput style={styles.editInput} placeholder="Group name" placeholderTextColor={theme.color.muted} value={editName} onChangeText={setEditName} />
+            <TextInput style={styles.editInput} placeholder="Group name" placeholderTextColor={theme.color.muted} value={editName} onChangeText={setEditName} maxLength={80} />
             <TextInput
               style={[styles.editInput, styles.editInputMultiline]}
               placeholder="Description (optional)"
               placeholderTextColor={theme.color.muted}
               value={editDescription}
               onChangeText={setEditDescription}
+              maxLength={500}
               multiline
             />
             <View style={styles.editActions}>

@@ -18,6 +18,11 @@ because this is native.
 trigger on `spots` (`20260941000000_security_hardening.sql`) rejects photo
 URLs that aren't the owner's own files in this project's bucket.
 
+**`reports`** is written only by the `report_content` RPC, which copies the
+reported content and caps reports per day (`20260953000000_report_content.sql`).
+In the app, use `components/ReportSheet.tsx`. A new reportable thing needs its
+`target_type` added to the check constraint, the RPC and the sheet.
+
 **Chat feature (built):** `conversations`, `conversation_members`, `messages` —
 see `.claude/rules/architecture.md` and the migrations under
 `supabase/migrations/` for the full phase history (media types, groups,

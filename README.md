@@ -230,9 +230,9 @@ On the existing project:
    ```
    `delete-account` needs no extra secret. It uses the service-role key that
    Supabase gives every Edge Function.
-5. In **Authentication → URL Configuration → Redirect URLs**, add
-   `wanderlens://reset-password` so the password-reset email link opens the
-   app.
+5. Password resets use a code typed into the app. In **Authentication → Email
+   Templates → Reset password**, show `{{ .Token }}` instead of the link, and
+   set the minimum password length to 8 in the email provider's settings.
 
 ---
 

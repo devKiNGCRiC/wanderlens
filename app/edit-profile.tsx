@@ -42,7 +42,7 @@ import { PlaceAutocomplete } from '@/components/PlaceAutocomplete';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ScreenBackground';
-import { USERNAME_MIN_LENGTH } from '@/lib/profiles';
+import { usernameProblem, USERNAME_MAX_LENGTH } from '@/lib/validation';
 import { friendlyError } from '@/lib/friendlyError';
 
 // Chip option lists (same as onboarding). "MORE" lists are revealed by the
@@ -176,15 +176,16 @@ export default function EditProfile() {
       return;
     }
     // Same form signup stores (trimmed, lower case). A username can't be
-    // cleared, and a new one needs the minimum length; an existing shorter
+    // cleared, and a new one has to follow the rules; an existing older
     // handle stays valid as long as it isn't changed.
     const cleanUsername = username.trim().toLowerCase();
     if (!cleanUsername) {
       Alert.alert('Username needed', 'Your profile needs a username.');
       return;
     }
-    if (cleanUsername !== (profile?.username ?? '') && cleanUsername.length < USERNAME_MIN_LENGTH) {
-      Alert.alert('Username too short', `A username needs at least ${USERNAME_MIN_LENGTH} characters.`);
+    const problem = cleanUsername !== (profile?.username ?? '') ? usernameProblem(cleanUsername) : null;
+    if (problem) {
+      Alert.alert('Choose another username', problem);
       return;
     }
     setSaving(true);
@@ -280,13 +281,13 @@ export default function EditProfile() {
 
             {/* Basic text fields. */}
             <Text style={styles.label}>Full name</Text>
-            <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholderTextColor={theme.color.muted} />
+            <TextInput style={styles.input} value={fullName} onChangeText={setFullName} maxLength={80} placeholderTextColor={theme.color.muted} />
 
             <Text style={styles.label}>Username</Text>
-            <TextInput style={styles.input} value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="e.g. kingcric" placeholderTextColor={theme.color.muted} />
+            <TextInput style={styles.input} value={username} onChangeText={setUsername} maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" placeholder="e.g. kingcric" placeholderTextColor={theme.color.muted} />
 
             <Text style={styles.label}>Bio</Text>
-            <TextInput style={[styles.input, styles.multiline]} value={bio} onChangeText={setBio} multiline placeholder="Tell people about yourself" placeholderTextColor={theme.color.muted} />
+            <TextInput style={[styles.input, styles.multiline]} value={bio} onChangeText={setBio} maxLength={500} multiline placeholder="Tell people about yourself" placeholderTextColor={theme.color.muted} />
 
             {/* Country opens the CountryPicker modal rendered at the bottom. */}
             <Text style={styles.label}>Country</Text>
@@ -297,7 +298,7 @@ export default function EditProfile() {
             </Pressable>
 
             <Text style={styles.label}>Home city</Text>
-            <TextInput style={styles.input} value={homeCity} onChangeText={setHomeCity} placeholderTextColor={theme.color.muted} />
+            <TextInput style={styles.input} value={homeCity} onChangeText={setHomeCity} maxLength={120} placeholderTextColor={theme.color.muted} />
 
             {/* Next trip: destinations plus a start/return date pair. */}
             <Text style={styles.label}>Your next trip (optional)</Text>
@@ -337,7 +338,7 @@ export default function EditProfile() {
                 ))}
             </View>
             <View style={styles.customRow}>
-                <TextInput style={[styles.input, { flex: 1 }]} placeholder="Add your own genre" placeholderTextColor={theme.color.muted} value={customGenre} onChangeText={setCustomGenre} onSubmitEditing={addCustomGenre} />
+                <TextInput style={[styles.input, { flex: 1 }]} placeholder="Add your own genre" placeholderTextColor={theme.color.muted} value={customGenre} onChangeText={setCustomGenre} maxLength={40} onSubmitEditing={addCustomGenre} />
                 <Pressable onPress={addCustomGenre} style={styles.addBtn}><Text style={styles.addBtnText}>Add</Text></Pressable>
             </View>
 
@@ -359,7 +360,7 @@ export default function EditProfile() {
                 ))}
             </View>
             <View style={styles.customRow}>
-                <TextInput style={[styles.input, { flex: 1 }]} placeholder="Add your own place type" placeholderTextColor={theme.color.muted} value={customPlace} onChangeText={setCustomPlace} onSubmitEditing={addCustomPlace} />
+                <TextInput style={[styles.input, { flex: 1 }]} placeholder="Add your own place type" placeholderTextColor={theme.color.muted} value={customPlace} onChangeText={setCustomPlace} maxLength={40} onSubmitEditing={addCustomPlace} />
                 <Pressable onPress={addCustomPlace} style={styles.addBtn}><Text style={styles.addBtnText}>Add</Text></Pressable>
             </View>
 

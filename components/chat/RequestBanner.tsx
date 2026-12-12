@@ -25,16 +25,18 @@ import { theme } from '@/constants/theme';
 type Props = {
   name: string;
   onAccept: () => void;
+  /** True for a group invite, where `name` is the group's name. */
+  isGroup?: boolean;
 };
 
 /**
  * Renders an inline card with an explanation line and a gold Accept button.
  * Has no state of its own; all behaviour lives in the parent's onAccept.
  */
-export function RequestBanner({ name, onAccept }: Props) {
+export function RequestBanner({ name, onAccept, isGroup = false }: Props) {
   return (
     <View style={styles.banner}>
-      <Text style={styles.text}>{name} wants to message you. Replying accepts the request.</Text>
+      <Text style={styles.text}>{isGroup ? `You're invited to the group ${name}. Replying accepts the invite.` : `${name} wants to message you. Replying accepts the request.`}</Text>
       <Pressable onPress={onAccept} style={styles.acceptBtn}>
         <Text style={styles.acceptText}>Accept</Text>
       </Pressable>
